@@ -33,6 +33,16 @@ class SnakeLoginView(LoginView):
             return response
         return super().post(request, *args, **kwargs)
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        try:  # Phase 7 is optional: without it there is simply no sign-up link
+            from registration import services as registration_services
+            ctx["registration_open"] = registration_services.registration_open()
+        except ImportError:
+            ctx["registration_open"] = False
+        ctx["unverified"] = getattr(ctx.get("form"), "unverified", False)
+        return ctx
+
     def form_valid(self, form):
         throttle.reset(self.request, form.get_user().get_username())
         return super().form_valid(form)
@@ -62,6 +72,21 @@ class UserListView(AdminRequiredMixin, ListView):
 
     def get_queryset(self):
         qs = User.objects.order_by("username")
+        status = self.request.GET.get("status", "")
+        try:  # Phase 7 filters: where the account came from and whether its email is verified
+            if status == "pending":
+                qs = qs.filter(registration__status="pending")
+            elif status == "verified":
+                qs = qs.filter(registration__status__in=["verified", "admin_activated"])
+            elif status == "blocked":
+                qs = qs.filter(registration__status="blocked")
+            elif status == "public":
+                qs = qs.filter(registration__isnull=False)
+            elif status == "admin":
+                qs = qs.filter(registration__isnull=True)
+            qs = qs.select_related("registration")
+        except Exception:  # registration app not installed
+            pass
         q = self.request.GET.get("q", "").strip()[:100]
         if q:
             qs = qs.filter(
@@ -75,6 +100,7 @@ class UserListView(AdminRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["q"] = self.request.GET.get("q", "").strip()[:100]
+        ctx["status"] = self.request.GET.get("status", "")
         ctx.update(pagination_context(self.request, ctx["page_obj"]))
         return ctx
 
@@ -121,6 +147,12 @@ class UserUpdateView(AdminRequiredMixin, UpdateView):
     def form_valid(self, form):
         response = super().form_valid(form)
         changed = ", ".join(form.changed_data) or "no fields"
+        if "is_active" in form.changed_data:
+            try:  # Phase 7: keep the registration state consistent with what the administrator chose
+                from registration import services as registration_services
+                registration_services.admin_set_active(self.object, self.object.is_active)
+            except ImportError:
+                pass
         audit.record(
             AuditAction.USER_UPDATED,
             request=self.request,

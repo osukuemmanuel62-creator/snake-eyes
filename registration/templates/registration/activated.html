@@ -1,0 +1,11 @@
+{% extends "base_public.html" %}
+{% load se_tags %}
+{% block title %}Account activated{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>Account activated</h2>
+  <div class="alert alert-success" role="status">Your email address is verified and your account is active.</div>
+  <p class="muted">You can now sign in with your username and password. Your account has read-only reviewer access. An administrator can grant more if you need it.</p>
+  <a class="btn btn-primary btn-block" href="{% url 'accounts:login' %}">Go to sign in</a>
+</div>
+{% endblock %}

@@ -515,3 +515,7 @@ BACKUP_MAX_UPLOAD_BYTES = int(
 BACKUP_KEEP_DEFAULT = int(
     os.environ.get("BACKUP_KEEP_DEFAULT", "14")
 )
+
+
+# Phase 7: public registration, email verification and email settings (values come from environment variables).
+from registration.settings_phase7 import apply as _apply_phase7; _apply_phase7(globals())  # noqa: E402

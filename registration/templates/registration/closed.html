@@ -1,0 +1,9 @@
+{% extends "base_public.html" %}
+{% block title %}Registration closed{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>Registration is not available</h2>
+  <p class="muted">Creating accounts is switched off right now. If you were given an account, sign in; otherwise ask the person who shared this link.</p>
+  <a class="btn btn-block" href="{% url 'accounts:login' %}">Back to sign in</a>
+</div>
+{% endblock %}

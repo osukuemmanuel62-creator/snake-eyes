@@ -1,0 +1,16 @@
+{% extends "base_public.html" %}
+{% load se_tags %}
+{% block title %}Verify email{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>Verify your email</h2>
+  <p class="muted">Enter the 6-digit code we sent you. It expires after a few minutes and works once. Check your spam folder if it has not arrived.</p>
+  {% include "registration/_flash.html" %}
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+    <button type="submit" class="btn btn-primary btn-block">{% icon "shield" %} Verify and activate</button>
+  </form>
+  <p class="muted auth-links"><a href="{% url 'registration:resend' %}">Send a new code</a> &middot; <a href="{% url 'accounts:login' %}">Back to sign in</a></p>
+</div>
+{% endblock %}

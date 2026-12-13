@@ -19,6 +19,7 @@ class LoginForm(AuthenticationForm):
     error_messages = {
         "invalid_login": "Incorrect username or password. Check both and try again.",
         "inactive": "This account is disabled. Ask an administrator to re-enable it.",
+        "unverified": "Your email address has not been verified yet. Enter the code we emailed you, or request a new one.",
     }
 
     def __init__(self, *args, **kwargs):
@@ -28,6 +29,30 @@ class LoginForm(AuthenticationForm):
             {"autocomplete": "username", "autofocus": True, "spellcheck": "false"}
         )
         self.fields["password"].widget.attrs.update({"autocomplete": "current-password"})
+
+
+    def clean(self):
+        try:
+            return super().clean()
+        except forms.ValidationError as exc:
+            # Phase 7: someone who registered but has not verified their email cannot sign in. Only a visitor who
+            # also knows the correct password is told why; everyone else still gets the generic message.
+            if getattr(exc, "code", None) == "invalid_login" and self._is_unverified_with_correct_password():
+                self.unverified = True
+                raise forms.ValidationError(self.error_messages["unverified"], code="unverified") from None
+            raise
+
+    def _is_unverified_with_correct_password(self) -> bool:
+        username = self.cleaned_data.get("username")
+        password = self.cleaned_data.get("password")
+        if not username or not password:
+            return False
+        try:
+            user = User._default_manager.get_by_natural_key(username)
+            profile = user.registration  # absent for accounts that were not publicly registered
+        except Exception:
+            return False
+        return (not user.is_active) and profile.status == "pending" and user.check_password(password)
 
 
 class UserCreateForm(UserCreationForm):

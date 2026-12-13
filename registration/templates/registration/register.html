@@ -1,0 +1,20 @@
+{% extends "base_public.html" %}
+{% load se_tags %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>Create account</h2>
+  <p class="muted">Anyone can register. We will email you a 6-digit code to confirm your address. New accounts are read-only reviewers; an administrator can change that later.</p>
+  {% include "registration/_flash.html" %}
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    {% for field in form %}
+      {% if field.name == "website" %}
+        <div class="visually-hidden" aria-hidden="true">{{ field.label_tag }}{{ field }}</div>
+      {% else %}{% include "core/partials/field.html" %}{% endif %}
+    {% endfor %}
+    <button type="submit" class="btn btn-primary btn-block">{% icon "shield" %} Create account</button>
+  </form>
+  <p class="muted auth-links">Already have an account? <a href="{% url 'accounts:login' %}">Sign in</a> &middot; <a href="{% url 'registration:verify' %}">I have a code</a></p>
+</div>
+{% endblock %}

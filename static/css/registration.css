@@ -1,0 +1,6 @@
+/* Phase 7: public registration pages (loaded by the registration templates). */
+.auth-links { margin-top: 1rem; font-size: .9rem; text-align: center; }
+.auth-links a { white-space: nowrap; }
+.otp-input { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.35rem; letter-spacing: .35em; text-align: center; }
+.public-card .alert { margin-bottom: 1rem; }
+@media (max-width: 480px) { .otp-input { font-size: 1.15rem; letter-spacing: .25em; } }

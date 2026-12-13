@@ -4,7 +4,7 @@
 {% block content %}
 <div class="panel">
   <h2>Sign in</h2>
-  <p class="muted">Use the account an administrator created for you.</p>
+  <p class="muted">Sign in with your Snake Eyes account.</p>
 
   {% if locked %}
     <div class="alert alert-error" role="alert">Too many failed sign-in attempts. Wait 15 minutes, then try again.</div>
@@ -19,5 +19,11 @@
     {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
     <button type="submit" class="btn btn-primary btn-block">{% icon "shield" %} Sign in</button>
   </form>
+  {% if unverified %}
+    <p class="muted" style="margin-top:1rem"><a href="{% url 'registration:verify' %}">Enter my verification code</a> &middot; <a href="{% url 'registration:resend' %}">Send a new code</a></p>
+  {% endif %}
+  {% if registration_open %}
+    <p class="muted" style="margin-top:1rem;text-align:center">New here? <a href="{% url 'registration:register' %}">Create an account</a></p>
+  {% endif %}
 </div>
 {% endblock %}

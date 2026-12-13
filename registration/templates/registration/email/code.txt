@@ -1,0 +1,10 @@
+Hello {{ user.first_name|default:user.username }},
+
+Your Snake Eyes verification code is:
+
+    {{ code }}
+
+It expires in {{ minutes }} minutes and can be used once.
+
+Never share this code with anyone. Snake Eyes staff will never ask you for it.
+If you did not create a Snake Eyes account, you can ignore this email; nothing will happen.
