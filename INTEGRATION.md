@@ -1,89 +1,90 @@
-# Snake Eyes Phase 6 - integration guide (Windows 11, PowerShell)
+# Snake Eyes Phase 7 - install guide (Windows 11, Command Prompt)
 
-This is an **add-on**. It is not a replacement project. Do not start again and do not create a new Django project. Your `db.sqlite3`, users and administrator accounts stay exactly as they are.
+This is an **add-on** for your existing project. Do not create a new project. Your `db.sqlite3`, users and passwords are not touched, and **no existing table is changed** (Phase 7 only adds two new tables).
 
-## 1. Back up first
+I did not ship `snakeeyes/settings.py` or `snakeeyes/urls.py`. Your copy on GitHub and Render may contain deployment changes I cannot see, and replacing them could break that. Instead, `scripts\apply_phase7.py` appends one line to each file (and saves a `.phase6.bak` copy first).
 
-Close the development server (Ctrl+C), then in your existing project folder (the one with `manage.py`):
+## 1. Back up and make a branch
 
-```powershell
-Copy-Item db.sqlite3 db.sqlite3.before-phase6
-Copy-Item -Recurse . ..\snakeeyes_before_phase6
+```cmd
+cd C:\path\to\snake-eyes
+copy db.sqlite3 db.sqlite3.before-phase7
+git status
+git checkout -b phase7-registration
 ```
 
-## 2. Copy the files
+`git status` should be clean first. Do not push or deploy until you have tested locally.
 
-Unzip this add-on anywhere. Copy **everything inside** the `snakeeyes_phase6_addon` folder into your project root and accept "merge" and "replace" when Windows asks. For example:
+## 2. Copy the add-on files
 
-```powershell
-Copy-Item -Recurse -Force C:\path\to\snakeeyes_phase6_addon\* C:\path\to\your\snakeeyes_project\
+Unzip the add-on, then copy its contents over your project (answer yes if asked to overwrite):
+
+```cmd
+xcopy "C:\path\to\snakeeyes_phase7_addon" . /E /Y /I
 ```
 
-The files that will be **replaced** (they are small Phase 1-5 files with Phase 6 additions) and the files that are **new** are listed in `CHANGED_FILES.md`. If you changed any of the replaced files yourself, compare them first.
+Files that already exist in your project and will be **replaced**: `accounts\forms.py`, `accounts\views.py`, `accounts\templates\accounts\login.html`, `accounts\templates\accounts\user_list.html`, `.env.example`. After copying, run `git diff` to see exactly what changed in those files and confirm nothing of yours was lost. They are listed in `CHANGED_FILES.md`.
 
-The add-on does not contain `db.sqlite3`, `.env`, your virtual environment, or any migration for your existing apps.
+## 3. Hook it in (two lines)
 
-## 3. Install the one new dependency
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+```cmd
+.venv\Scripts\activate.bat
+python scripts\apply_phase7.py
 ```
 
-This adds `reportlab` (PDF reports). It was tested with reportlab 5.0.1. Nothing else new is required.
+It should print `patched snakeeyes/settings.py` and `patched snakeeyes/urls.py`. Running it again prints `unchanged`. If it prints `STOPPED`, add the lines it names by hand (they are at the top of `scripts\apply_phase7.py`).
 
-## 4. Check, then migrate
+## 4. Dependencies
 
-```powershell
+Phase 7 needs **no new packages**. `pip install -r requirements.txt` changes nothing.
+
+## 5. Check and migrate
+
+```cmd
 python manage.py check
 python manage.py makemigrations --check --dry-run
 python manage.py migrate
 ```
 
-- `makemigrations --check` should say **No changes detected**. Phase 6 changes no existing model.
-- `migrate` creates only the new tables for `notifications`, `threats` and `backups`. It never drops or resets existing data.
-- The `threats` migration depends on `cases.0001_initial`. If your own cases migration has a different name, open `threats/migrations/0001_initial.py` and change the `("cases", "0001_initial")` line to your cases migration name (see `cases/migrations/`). If Django reports "No changes detected" for the new apps instead of creating tables, run `python manage.py makemigrations notifications threats backups` and then `migrate`.
-
-## 5. Module list
-
-Nothing to do. `migrate` automatically adds the six new modules to the Module overview on the dashboard (Snake Eyes seeds its module list after every migration). Existing modules keep their current settings.
+`makemigrations --check` should say `No changes detected`. `migrate` should apply only `registration.0001_initial`. It adds two tables and touches no existing data.
 
 ## 6. Run the tests
 
-```powershell
-$env:SNAKEEYES_LAB_TESTS = "1"
+```cmd
+set SNAKEEYES_LAB_TESTS=1
 python manage.py test
 ```
 
-On the machine where this was built, 632 tests passed. Please run it on yours and tell me about any failure.
+## 7. Try it locally (development email)
 
-## 7. Start the server
+With `DJANGO_DEBUG=True` in your `.env` and no `EMAIL_HOST`, the verification code is **printed in the terminal that runs the server** instead of being emailed.
 
-```powershell
+```cmd
 python manage.py runserver
 ```
 
-Sign in with your existing account. Administrators also see **System Activity** and **Backup and Recovery** in the sidebar.
+Open `http://127.0.0.1:8000/accounts/login/`, click **Create an account**, register, copy the 6-digit code from the terminal, and enter it on the verify page.
 
-## Settings you may want (all optional)
+## 8. Try real email locally (optional)
 
-Add to `.env` or set in PowerShell:
+Add to your `.env` (never to git):
 
-| Name | Default | Meaning |
-|---|---|---|
-| `BACKUP_ROOT` | `<project>\backups` | Where database backups are stored. Keep it outside your repository and ideally on another drive. |
+```
+EMAIL_HOST=smtp.your-provider.example
+EMAIL_PORT=587
+EMAIL_HOST_USER=your-username
+EMAIL_HOST_PASSWORD=your-password-or-api-key
+EMAIL_USE_TLS=True
+DEFAULT_FROM_EMAIL=Snake Eyes <no-reply@your-domain.example>
+```
 
-`BACKUP_MAX_UPLOAD_BYTES` (500 MB) and `BACKUP_KEEP_DEFAULT` (14) are in `snakeeyes/settings.py`.
+Restart the server, register with an address you own, and confirm the email arrives. **I could not test delivery with a real provider.** Only the code path is tested (with Django's in-memory mail backend and a mocked failure).
 
-## How restore works (important)
+## Everyday admin commands
 
-Restore **never overwrites your live database**. An administrator uploads or picks a backup, Snake Eyes validates it (valid SQLite file, integrity check, required tables, schema version), and then prepares a checked copy in `backups\restore\`. The page then shows the exact PowerShell steps to stop the server and swap the file yourself. Nothing is replaced automatically.
+```cmd
+python manage.py purge_unverified --days 7 --dry-run
+python manage.py purge_unverified --days 7
+```
 
-## Limits
-
-- Backups cover the **database only**. Uploaded evidence files are not inside the database; copy your evidence folder separately.
-- Backup and restore support SQLite. If you use PostgreSQL, use `pg_dump` and `pg_restore`.
-
-## Rolling back
-
-Stop the server, restore `db.sqlite3.before-phase6` and your folder copy. The new tables are separate, so older code ignores them.
+Deletes sign-ups that never verified (never signed in, not staff) and are older than 7 days. Verified accounts and accounts you created are never touched.

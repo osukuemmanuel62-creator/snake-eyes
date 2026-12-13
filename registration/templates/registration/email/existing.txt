@@ -1,0 +1,9 @@
+Hello,
+
+Someone tried to create a Snake Eyes account with this email address, but the address is already in use.
+
+If it was you:
+  - to sign in, go to {{ login_url }}
+  - if you registered earlier and never entered your code, request a new one at {{ resend_url }}
+
+If it was not you, you can ignore this email. Your account has not been changed.

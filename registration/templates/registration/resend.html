@@ -1,0 +1,16 @@
+{% extends "base_public.html" %}
+{% load se_tags %}
+{% block title %}New code{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>Send a new code</h2>
+  <p class="muted">Enter the email address you registered with. If it is waiting for verification, we will send a new code. Older codes stop working.</p>
+  {% include "registration/_flash.html" %}
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+    <button type="submit" class="btn btn-primary btn-block">Send code</button>
+  </form>
+  <p class="muted auth-links"><a href="{% url 'registration:verify' %}">I have a code</a> &middot; <a href="{% url 'accounts:login' %}">Back to sign in</a></p>
+</div>
+{% endblock %}

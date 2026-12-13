@@ -9,24 +9,33 @@
 <section class="panel">
   <form method="get" class="filters" role="search">
     <div class="field"><label for="q">Search users</label><input class="input" id="q" name="q" value="{{ q }}" placeholder="Username, name or email"></div>
+    <div class="field"><label for="status">Account type</label>
+      <select class="input" id="status" name="status">
+        <option value="">All accounts</option>
+        <option value="admin"{% if status == "admin" %} selected{% endif %}>Created by an administrator</option>
+        <option value="public"{% if status == "public" %} selected{% endif %}>Public registrations</option>
+        <option value="pending"{% if status == "pending" %} selected{% endif %}>Awaiting email verification</option>
+        <option value="verified"{% if status == "verified" %} selected{% endif %}>Verified public accounts</option>
+        <option value="blocked"{% if status == "blocked" %} selected{% endif %}>Blocked registrations</option>
+      </select></div>
     <button class="btn" type="submit">Search</button>
-    {% if q %}<a class="btn" href="{% url 'accounts:user_list' %}">Clear</a>{% endif %}
+    {% if q or status %}<a class="btn" href="{% url 'accounts:user_list' %}">Clear</a>{% endif %}
   </form>
   {% if users %}
   <div class="table-wrap">
     <table class="table">
       <caption class="visually-hidden">Snake Eyes user accounts</caption>
-      <thead><tr><th scope="col">Username</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in (UTC)</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">Username</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in (UTC)</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
       <tbody>
         {% for u in users %}
         <tr>
-          <td class="mono">{{ u.username }}</td>
-          <td>{{ u.get_full_name|default:"n/a" }}</td>
+          <td><span class="mono">{{ u.username }}</span><div class="muted" style="font-size:.85rem">{{ u.get_full_name|default:"no name" }}</div></td>
           <td>{{ u.email|default:"n/a" }}</td>
           <td><span class="badge badge-info">{{ u.get_role_display }}</span></td>
-          <td>{% if u.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-danger">Disabled</span>{% endif %}</td>
+          <td>{% if u.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-danger">Disabled</span>{% endif %}<div style="margin-top:.35rem">{% if u.registration %}<span class="badge {% if u.registration.status == 'pending' %}badge-warn{% elif u.registration.status == 'blocked' %}badge-danger{% else %}badge-ok{% endif %}">{{ u.registration.get_status_display }}</span>{% else %}<span class="muted">Admin-created</span>{% endif %}</div></td>
           <td class="mono">{{ u.last_login|date:"Y-m-d H:i"|default:"never" }}</td>
-          <td><a class="btn btn-sm" href="{% url 'accounts:user_update' u.pk %}">Edit<span class="visually-hidden"> {{ u.username }}</span></a></td>
+          <td style="white-space:nowrap"><a class="btn btn-sm" href="{% url 'accounts:user_update' u.pk %}">Edit<span class="visually-hidden"> {{ u.username }}</span></a>
+            {% if u.is_active and u.pk != request.user.pk %}<form method="post" action="{% url 'registration:deactivate' u.pk %}" class="inline-form" style="display:inline">{% csrf_token %}<button class="btn btn-sm" type="submit">Deactivate<span class="visually-hidden"> {{ u.username }}</span></button></form>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

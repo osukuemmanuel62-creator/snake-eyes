@@ -19,3 +19,6 @@ urlpatterns = [
     path("search/", include("search.urls")),
     path("", include("core.urls")),
 ]
+
+# Phase 7: public registration (adds /accounts/register/... and the administrator deactivate action).
+urlpatterns += [path("accounts/", include("registration.urls"))]
