@@ -1,0 +1,81 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Snake Eyes scan report #{{ report.scan.id }} - {{ report.scan.host }}</title>
+<style>
+  body { font: 15px/1.55 "Segoe UI", system-ui, sans-serif; color: #12202f; margin: 0; background: #fff; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { margin: 0 0 4px; font-size: 1.7rem; } h2 { margin: 32px 0 10px; font-size: 1.2rem; border-bottom: 2px solid #0fa5bb; padding-bottom: 4px; }
+  h3 { margin: 0; font-size: 1rem; } h4 { margin: 10px 0 2px; font-size: 0.8rem; color: #4a5d73; }
+  .muted { color: #4a5d73; } code, pre, .mono { font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace; font-size: 0.85rem; }
+  pre { background: #f1f5f9; border: 1px solid #d5dee8; padding: 8px 10px; white-space: pre-wrap; word-break: break-word; margin: 4px 0 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.88rem; } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #d5dee8; vertical-align: top; }
+  .badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 0.75rem; border: 1px solid #8a9bb0; margin-right: 6px; }
+  .sev-Critical { background: #c4264a; color: #fff; border-color: #c4264a; } .sev-High { color: #b3122f; border-color: #b3122f; }
+  .sev-Medium { color: #9a5b00; border-color: #9a5b00; } .sev-Low { color: #056a7c; border-color: #056a7c; } .sev-Informational { color: #4a5d73; }
+  .finding { border: 1px solid #d5dee8; border-left: 4px solid #0fa5bb; padding: 10px 14px; margin: 12px 0; page-break-inside: avoid; }
+  .summary span { margin-right: 18px; } .notice { border: 1px solid #d9a441; background: #fff7e6; padding: 8px 12px; margin: 8px 0; }
+  .toolbar { background: #eef5f8; border-bottom: 1px solid #c8d6df; padding: 10px 24px; } .toolbar button { font: inherit; padding: 6px 14px; cursor: pointer; }
+  @media print { .toolbar { display: none; } main { padding: 0; } }
+</style>
+</head>
+<body>
+{% if printable %}
+<div class="toolbar"><button type="button" data-print>Print / Save as PDF</button> <span class="muted">In the print dialog choose "Save as PDF".</span></div>
+{% endif %}
+<main>
+  <h1>Vulnerability scan report</h1>
+  <p class="muted">Snake Eyes scan #{{ report.scan.id }} of <strong>{{ report.scan.host }}</strong>. Generated {{ report.generated_at }} by {{ report.generator }}.</p>
+
+  <h2>Scan details</h2>
+  <table>
+    <tr><th>Requested URL</th><td class="mono">{{ report.scan.requested_url }}</td></tr>
+    <tr><th>Final URL</th><td class="mono">{{ report.scan.final_url|default:"n/a" }}</td></tr>
+    <tr><th>Status</th><td>{{ report.scan.status }}{% if report.scan.error %}: {{ report.scan.error }}{% endif %}</td></tr>
+    <tr><th>Run by</th><td>{{ report.scan.requested_by|default:"n/a" }}</td></tr>
+    <tr><th>Started / finished (UTC)</th><td>{{ report.scan.started_at|default:"n/a" }} / {{ report.scan.finished_at|default:"n/a" }}</td></tr>
+    <tr><th>HTTP status / response time</th><td>{{ report.scan.http_status|default:"n/a" }} / {% if report.scan.response_time_ms is not None %}{{ report.scan.response_time_ms }} ms{% else %}n/a{% endif %}</td></tr>
+    <tr><th>HTTPS</th><td>{% if report.scan.https_used %}Yes{% else %}No{% endif %}</td></tr>
+  </table>
+  {% for note in report.notes %}<div class="notice">{{ note }}</div>{% endfor %}
+
+  <h2>Findings by severity</h2>
+  <p class="summary">{% for name, n in report.summary.items %}<span>{{ name }}: <strong>{{ n }}</strong></span>{% endfor %}</p>
+
+  <h2>Findings</h2>
+  {% for f in report.findings %}
+  <div class="finding">
+    <h3><span class="badge sev-{{ f.severity }}">{{ f.severity }}</span>{{ f.title }} <span class="mono muted">{{ f.check_id }}</span></h3>
+    <h4>What was found</h4>{{ f.description }}
+    <h4>Potential impact</h4>{{ f.impact }}
+    <h4>Recommended remediation</h4>{{ f.remediation }}
+    {% if f.evidence %}<h4>Evidence from this scan</h4><pre>{{ f.evidence }}</pre>{% endif %}
+    {% if f.reproduce %}<h4>Reproduce (only against authorized targets)</h4><pre>{{ f.reproduce }}</pre>{% endif %}
+  </div>
+  {% empty %}<p>No findings were recorded.</p>{% endfor %}
+
+  <h2>Checks performed</h2>
+  <table><tr><th>Check</th><th>Result</th><th>Detail</th></tr>
+  {% for c in report.checks_performed %}<tr><td>{{ c.title }}<br><span class="mono muted">{{ c.id }}</span></td><td>{{ c.outcome }}</td><td>{{ c.detail }}</td></tr>{% endfor %}</table>
+
+  <h2>Request chain</h2>
+  <table><tr><th>URL</th><th>Status</th><th>IP</th><th>Time</th></tr>
+  {% for hop in report.redirect_chain %}<tr><td class="mono">{{ hop.url }}</td><td>{{ hop.status }}</td><td class="mono">{{ hop.ip }}</td><td>{{ hop.elapsed_ms }} ms</td></tr>{% endfor %}</table>
+
+  {% if report.tls %}<h2>TLS</h2>
+  <table>
+    <tr><th>Protocol</th><td>{{ report.tls.protocol }}</td></tr><tr><th>Cipher</th><td>{{ report.tls.cipher }}</td></tr>
+    <tr><th>Certificate verified</th><td>{% if report.tls.verified %}Yes{% else %}No{% endif %}</td></tr>
+    {% if report.tls.not_after %}<tr><th>Expires</th><td>{{ report.tls.not_after }} ({{ report.tls.days_remaining }} days)</td></tr>{% endif %}
+  </table>{% endif %}
+
+  <h2>Not tested by this scan</h2>
+  <ul>{% for item in report.not_tested %}<li>{{ item }}</li>{% endfor %}</ul>
+  <p class="muted">Scan results describe one point in time. Cookie values are never stored or reported. Use only on systems you are authorized to assess.</p>
+</main>
+{% if printable %}<script src="{% static 'js/app.js' %}" defer></script>{% endif %}
+</body>
+</html>

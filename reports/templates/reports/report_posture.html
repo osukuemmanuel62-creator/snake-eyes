@@ -1,0 +1,24 @@
+{% extends "reports/report_base.html" %}
+{% block content %}
+  <h2>Vulnerability scanning</h2>
+  <div class="tiles"><div class="tile">Scans run<b>{{ report.scanner.total_scans }}</b></div><div class="tile">Targets assessed<b>{{ report.scanner.targets_assessed }}</b></div>
+    {% for name, n in report.scanner.latest_scan_totals.items %}<div class="tile">{{ name }}<b>{{ n }}</b></div>{% endfor %}</div>
+  <p class="muted">Severity totals use the most recent completed scan of each target.</p>
+  {% if report.scanner.targets %}<table><tr><th>Target</th><th>Scan</th><th>Scanned (UTC)</th><th>Critical</th><th>High</th><th>Medium</th><th>Low</th><th>Info</th><th>Serious findings</th></tr>
+  {% for t in report.scanner.targets %}<tr><td>{{ t.host }}</td><td>#{{ t.scan_id }}</td><td class="mono">{{ t.scanned_at }}</td><td>{{ t.severity_counts.Critical }}</td><td>{{ t.severity_counts.High }}</td><td>{{ t.severity_counts.Medium }}</td><td>{{ t.severity_counts.Low }}</td><td>{{ t.severity_counts.Informational }}</td><td>{{ t.serious_findings|join:"; " }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">No completed scans.</p>{% endif %}
+
+  <h2>Evidence integrity</h2>
+  <div class="tiles"><div class="tile">Items<b>{{ report.evidence.total }}</b></div><div class="tile">Verified<b>{{ report.evidence.verified }}</b></div><div class="tile">Not yet verified<b>{{ report.evidence.not_yet_verified }}</b></div>
+    <div class="tile">Failed or missing<b>{{ report.evidence.failed_or_missing }}</b></div><div class="tile">Type mismatches<b>{{ report.evidence.type_mismatches }}</b></div><div class="tile">High risk<b>{{ report.evidence.high_risk }}</b></div></div>
+  {% if report.evidence.needs_attention %}<table><tr><th>Evidence</th><th>File</th><th>Integrity</th><th>Risk</th></tr>{% for e in report.evidence.needs_attention %}<tr><td>{{ e.evidence_id }}</td><td>{{ e.filename }}</td><td class="bad">{{ e.integrity_status }}</td><td>{{ e.risk_level }}</td></tr>{% endfor %}</table>{% endif %}
+
+  <h2>Network analysis</h2>
+  <div class="tiles"><div class="tile">Imports<b>{{ report.network.imports }}</b></div><div class="tile">Hosts up<b>{{ report.network.hosts_up }}</b></div><div class="tile">Medium or higher findings<b>{{ report.network.medium_or_higher_findings }}</b></div></div>
+  {% if report.network.top_findings %}<table><tr><th>Severity</th><th>Finding</th><th>Occurrences</th></tr>{% for f in report.network.top_findings %}<tr><td><span class="badge sev-{{ f.severity }}">{{ f.severity }}</span></td><td>{{ f.title }} <span class="muted mono">{{ f.rule }}</span></td><td>{{ f.occurrences }}</td></tr>{% endfor %}</table>{% endif %}
+
+  <h2>Investigation cases</h2>
+  <div class="tiles"><div class="tile">Cases<b>{{ report.cases.total }}</b></div><div class="tile">Active<b>{{ report.cases.active }}</b></div><div class="tile">Open remediation<b>{{ report.cases.open_remediation }}</b></div>
+    {% for name, n in report.cases.by_status.items %}<div class="tile">{{ name }}<b>{{ n }}</b></div>{% endfor %}</div>
+  {% if report.cases.urgent_open %}<h3>Open cases of High or Critical priority</h3><table><tr><th>Case</th><th>Title</th><th>Status</th><th>Priority</th><th>Assigned</th></tr>{% for c in report.cases.urgent_open %}<tr><td>{{ c.id }}</td><td>{{ c.title }}</td><td>{{ c.status }}</td><td>{{ c.priority }}</td><td>{{ c.assigned_to|default:"nobody" }}</td></tr>{% endfor %}</table>{% endif %}
+  {% if report.cases.overdue_remediation %}<h3>Overdue remediation</h3><table><tr><th>Case</th><th>Recommendation</th><th>Due</th></tr>{% for r in report.cases.overdue_remediation %}<tr><td>{{ r.case }}</td><td>{{ r.recommendation }}</td><td class="bad">{{ r.due_date }}</td></tr>{% endfor %}</table>{% endif %}
+{% endblock %}

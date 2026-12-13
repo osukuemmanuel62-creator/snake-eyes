@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Settings</h1>
+    <p>A read-only view of this installation. Configuration is changed in your <code>.env</code> file, so secrets never live in the database.</p>
+  </div>
+  {% if checks_to_review %}<span class="badge badge-warn">{{ checks_to_review }} item{{ checks_to_review|pluralize }} to review</span>{% else %}<span class="badge badge-ok">All checks pass</span>{% endif %}
+</div>
+<div class="grid-2">
+  <section class="panel" aria-labelledby="sec-title">
+    <div class="panel-head"><h2 id="sec-title">{% icon "shield" %} Security configuration</h2></div>
+    <ul class="check-list">
+      {% for check in checks %}
+      <li>
+        <span>{{ check.label }}</span>
+        <span><span class="mono">{{ check.value }}</span> <span class="badge {% if check.status == 'ok' %}badge-ok{% else %}badge-warn{% endif %}">{% if check.status == "ok" %}Good{% else %}Review{% endif %}</span></span>
+        <span class="note">{{ check.note }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section class="panel" aria-labelledby="rt-title">
+    <div class="panel-head"><h2 id="rt-title">{% icon "settings" %} Runtime</h2></div>
+    <dl class="kv">
+      {% for label, value in runtime %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+    </dl>
+  </section>
+</div>
+{% endblock %}

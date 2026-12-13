@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Digital Forensics{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Digital Forensics</h1>
+    <p>Preserve a file as evidence. It is hashed while it is written, stored read-only outside the web directory, and analysed on a separate working copy. Nothing is ever executed.</p>
+  </div>
+  <a class="btn" href="{% url 'forensics:vault' %}">{% icon "vault" %} Evidence Vault ({{ total }})</a>
+</div>
+
+<div class="grid-2">
+  <section class="panel" aria-labelledby="up-title">
+    <div class="panel-head"><h2 id="up-title">{% icon "forensics" %} Add evidence</h2></div>
+    {% if not user.can_write %}
+      <div class="empty"><strong>Read-only account</strong>Reviewers can browse evidence records and hashes but cannot upload, download or verify files.</div>
+    {% else %}
+      <form method="post" enctype="multipart/form-data" class="form" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button type="submit" class="btn btn-primary">{% icon "vault" %} Hash and preserve</button></div>
+        <p class="help">Maximum {{ max_mb }}. Large files can take a moment to hash.</p>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="how-title">
+    <div class="panel-head"><h2 id="how-title">{% icon "shield" %} How evidence is handled</h2></div>
+    <ul class="limits">
+      <li>SHA-256 (and legacy MD5) are calculated while the file is written, then recalculated from disk to confirm the copy is exact.</li>
+      <li>The stored original gets a random server-side name, is made read-only, and is never overwritten or deleted by this application.</li>
+      <li>File-type detection reads the content, not the name, and flags mismatches such as an executable named <code>.jpg</code>.</li>
+      <li>Every action is added to a tamper-evident, hash-chained custody log.</li>
+      <li>Flags are indicators for you to review. They are not malware verdicts.</li>
+      <li>Timestamps can be altered by copying or uploading. Only the hash and the custody log are authoritative.</li>
+    </ul>
+  </section>
+</div>
+
+<div class="stack" style="margin-top:20px">
+  {% if attention %}
+  <section class="panel" aria-labelledby="att-title">
+    <div class="panel-head"><h2 id="att-title">{% icon "alert" %} Needs attention</h2></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Evidence</th><th scope="col">File</th><th scope="col">Integrity</th><th scope="col">Risk</th></tr></thead>
+      <tbody>{% for item in attention %}<tr>
+        <td><a href="{% url 'forensics:item_detail' item.pk %}">{{ item.evidence_id }}</a></td><td>{{ item.original_filename }}</td>
+        <td>{% include "forensics/partials/badges.html" %}</td><td><span class="badge badge-{{ item.risk_tone }}">{{ item.risk_level|title }}</span></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  <section class="panel" aria-labelledby="rec-title">
+    <div class="panel-head"><h2 id="rec-title">{% icon "history" %} Recent uploads</h2><a class="btn btn-sm" href="{% url 'forensics:vault' %}">Open vault</a></div>
+    {% if recent %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Evidence</th><th scope="col">File</th><th scope="col">Size</th><th scope="col">Detected type</th><th scope="col">Uploaded (UTC)</th></tr></thead>
+      <tbody>{% for item in recent %}<tr>
+        <td><a href="{% url 'forensics:item_detail' item.pk %}">{{ item.evidence_id }}</a></td><td>{{ item.original_filename }}</td>
+        <td class="mono">{{ item.size|filesizeformat }}</td><td>{{ item.detected_label }}</td><td class="mono">{{ item.uploaded_at|date:"Y-m-d H:i" }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="empty"><strong>No evidence yet</strong>Uploaded items appear here with their hashes.</div>{% endif %}
+  </section>
+</div>
+{% endblock %}

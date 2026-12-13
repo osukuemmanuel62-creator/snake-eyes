@@ -1,0 +1,33 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>{{ meta.report_id }} {{ report.title }}</title>
+<style>
+  body { font: 15px/1.55 "Segoe UI", system-ui, sans-serif; color: #12202f; margin: 0; background: #fff; }
+  main { max-width: 1000px; margin: 0 auto; padding: 28px 24px 64px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; } h2 { margin: 30px 0 8px; font-size: 1.15rem; border-bottom: 2px solid #0fa5bb; padding-bottom: 4px; } h3 { margin: 14px 0 4px; font-size: 1rem; }
+  .muted { color: #4a5d73; } code, .mono { font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace; font-size: .8rem; word-break: break-all; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; margin: 6px 0; } th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #d5dee8; vertical-align: top; }
+  .notice { border: 1px solid #d9a441; background: #fff7e6; padding: 8px 12px; margin: 10px 0; } .bad { color: #b3122f; font-weight: 600; } .good { color: #0a7a4b; font-weight: 600; }
+  .badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .75rem; border: 1px solid #8a9bb0; margin-right: 6px; }
+  .sev-Critical { background: #c4264a; color: #fff; border-color: #c4264a; } .sev-High { color: #b3122f; border-color: #b3122f; } .sev-Medium { color: #9a5b00; border-color: #9a5b00; } .sev-Low { color: #056a7c; border-color: #056a7c; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; } .tile { border: 1px solid #d5dee8; padding: 6px 12px; min-width: 120px; } .tile b { display: block; font-size: 1.3rem; }
+  .toolbar { background: #eef5f8; border-bottom: 1px solid #c8d6df; padding: 10px 24px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; } .toolbar button, .toolbar a { font: inherit; padding: 5px 12px; cursor: pointer; border: 1px solid #8aa3b4; background: #fff; color: #12202f; text-decoration: none; border-radius: 3px; }
+  pre { white-space: pre-wrap; word-break: break-word; margin: 2px 0; font-family: inherit; }
+  @media print { .toolbar { display: none; } main { padding: 0; } h2 { page-break-after: avoid; } tr { page-break-inside: avoid; } }
+</style></head>
+<body>
+{% if toolbar %}<div class="toolbar">
+  <button type="button" data-print>Print / Save as PDF</button>
+  <a href="{% url 'reports:download_pdf' meta.pk %}"><strong>Download PDF</strong></a><a href="{% url 'reports:download_html' meta.pk %}">Download HTML</a><a href="{% url 'reports:download_json' meta.pk %}">Download JSON</a>
+  {% if meta.case_id %}<a href="{% url 'cases:detail' meta.case_id %}">Open case</a>{% endif %}<a href="{% url 'reports:home' %}">All reports</a>
+</div>{% endif %}
+<main>
+  <h1>{{ report.title }}</h1>
+  <p class="muted">{{ meta.report_id }}. Generated {{ report.generated_at }} by {{ meta.created_by_label|default:"n/a" }} using {{ report.generator }}.</p>
+  <div class="notice">{{ report.disclaimer }}</div>
+  <p class="mono muted">Snapshot SHA-256: {{ meta.sha256 }}
+    {% if toolbar %}{% if intact %}<span class="good">(stored snapshot matches this hash)</span>{% else %}<span class="bad">WARNING: the stored snapshot no longer matches this hash</span>{% endif %}{% endif %}</p>
+  {% block content %}{% endblock %}
+</main>
+{% if toolbar %}<script src="{% static 'js/app.js' %}" defer></script>{% endif %}
+</body></html>

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Evidence Vault{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Evidence Vault</h1><p>Every preserved item with its hashes and integrity status. Items are never deleted from here.</p></div>
+  {% if user.can_write %}<a class="btn btn-primary" href="{% url 'forensics:upload' %}">{% icon "plus" %} Add evidence</a>{% endif %}
+</div>
+
+<div class="stats" style="margin-bottom:20px">
+  <div class="panel stat"><div class="label">Items</div><div class="value">{{ total }}</div></div>
+  <div class="panel stat"><div class="label">Verified</div><div class="value">{{ counts.verified|default:0 }}</div></div>
+  <div class="panel stat"><div class="label">Not yet verified</div><div class="value">{{ counts.unverified|default:0 }}</div></div>
+  <div class="panel stat{% if problem_count %} is-alert{% endif %}"><div class="label">Failed or missing</div><div class="value">{{ problem_count }}</div></div>
+</div>
+
+<section class="panel">
+  <form method="get" class="filters" role="search">
+    <div class="field"><label for="q">Search</label><input class="input" id="q" name="q" value="{{ q }}" placeholder="EV-2026-000001, file name, hash prefix, case"></div>
+    <div class="field"><label for="status">Integrity</label><select class="input" id="status" name="status"><option value="">Any</option>
+      {% for value, label in statuses %}<option value="{{ value }}"{% if value == selected_status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="risk">Risk</label><select class="input" id="risk" name="risk"><option value="">Any</option>
+      {% for r in risks %}<option value="{{ r }}"{% if r == selected_risk %} selected{% endif %}>{{ r|title }}</option>{% endfor %}</select></div>
+    <label class="check-row"><input class="check" type="checkbox" name="mismatch" value="1"{% if mismatch_only %} checked{% endif %}> Type mismatches only</label>
+    <button class="btn" type="submit">Filter</button>
+    {% if q or selected_status or selected_risk or mismatch_only %}<a class="btn" href="{% url 'forensics:vault' %}">Clear</a>{% endif %}
+  </form>
+
+  <div class="btn-row" style="margin-bottom:16px">
+    <a class="btn btn-sm" href="{% url 'forensics:export_inventory_csv' %}?{{ export_query }}">Inventory CSV</a>
+    <a class="btn btn-sm" href="{% url 'forensics:export_inventory_json' %}?{{ export_query }}">Inventory JSON</a>
+    <a class="btn btn-sm" href="{% url 'forensics:export_integrity_html' %}?{{ export_query }}">Integrity report (HTML)</a>
+    <a class="btn btn-sm" href="{% url 'forensics:export_integrity_html' %}?{{ export_query }}{% if export_query %}&amp;{% endif %}print=1" target="_blank" rel="noopener">Print / save as PDF</a>
+    <a class="btn btn-sm" href="{% url 'forensics:export_integrity_json' %}?{{ export_query }}">Integrity report (JSON)</a>
+    {% if user.can_write and total %}
+    <form class="inline-form" method="post" action="{% url 'forensics:verify_all' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-primary">Verify all hashes now</button></form>
+    {% endif %}
+  </div>
+
+  {% if items %}
+  <div class="table-wrap"><table class="table">
+    <caption class="visually-hidden">Evidence items, newest first</caption>
+    <thead><tr><th scope="col">Evidence</th><th scope="col">File</th><th scope="col">Detected type</th><th scope="col">Size</th><th scope="col">SHA-256</th><th scope="col">Integrity</th><th scope="col">Flags</th><th scope="col">Case</th><th scope="col">Uploaded (UTC)</th></tr></thead>
+    <tbody>{% for item in items %}<tr>
+      <td><a href="{% url 'forensics:item_detail' item.pk %}">{{ item.evidence_id }}</a></td>
+      <td style="word-break:break-all">{{ item.original_filename }}</td>
+      <td>{{ item.detected_label }}</td>
+      <td class="mono">{{ item.size|filesizeformat }}</td>
+      <td class="mono" title="{{ item.sha256 }}">{{ item.sha256|slice:":16" }}&hellip;</td>
+      <td>{% include "forensics/partials/badges.html" %}</td>
+      <td><span class="sev-chips">{% if item.extension_mismatch %}<span class="badge badge-{% if item.mismatch_severity == 'high' %}danger{% else %}warn{% endif %}">Type mismatch</span>{% endif %}{% if item.risk_level != "none" %}<span class="badge badge-{{ item.risk_tone }}">{{ item.risk_level|title }} risk</span>{% endif %}</span></td>
+      <td>{{ item.case_reference|default:"" }}</td>
+      <td class="mono">{{ item.uploaded_at|date:"Y-m-d H:i" }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "core/partials/pagination.html" %}
+  {% else %}
+  <div class="empty"><strong>{% if total %}No items match{% else %}The vault is empty{% endif %}</strong>{% if total %}Clear the filters to see all items.{% else %}Upload your first item from Digital Forensics.{% endif %}</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Global Search</h1><p>Search cases, scans, evidence, forensics records, network analysis, threats and reports. You only see results you are allowed to open.</p></div></div>
+<section class="panel">
+  <form method="get" role="search" class="search-hero">
+    <label class="visually-hidden" for="q">Search term</label>
+    <input class="input" id="q" name="q" type="search" value="{{ query }}" maxlength="100" placeholder="A case ID, host name, file name, SHA-256, threat or report..." autofocus>
+    <button class="btn btn-primary" type="submit">{% icon "search" %} Search</button>
+  </form>
+  <p class="help">Examples: <span class="mono-sm">CASE-2026-0001</span>, <span class="mono-sm">example.test</span>, <span class="mono-sm">EV-2026-000003</span>, <span class="mono-sm">ransomware</span>.</p>
+</section>
+{% if too_short %}<div class="alert alert-info" role="status" style="margin-top:20px">Type at least {{ min_length }} characters to search.</div>
+{% elif searched %}
+  <p style="margin:18px 0 8px" role="status"><strong>{{ total }}</strong> result{{ total|pluralize }} for <span class="mono">{{ query }}</span></p>
+  {% if total %}
+  <div class="ops-grid cols-2">
+    {% for g in groups %}{% if g.total %}
+    <section class="panel" aria-labelledby="g-{{ g.key }}">
+      <div class="panel-head"><h2 id="g-{{ g.key }}">{% icon g.icon %} {{ g.label }} <span class="badge badge-muted">{{ g.total }}</span></h2>{% if g.more_url and g.total > g.hits|length %}<a class="btn btn-sm" href="{{ g.more_url }}">See all</a>{% endif %}</div>
+      <ul class="result-list">{% for h in g.hits %}<li><div><a href="{{ h.url }}">{{ h.title|highlight:query }}</a><div class="sub">{{ h.subtitle }}</div></div>{% if h.badge %}<span class="badge badge-info">{{ h.badge }}</span>{% endif %}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}{% endfor %}
+  </div>
+  {% else %}<div class="empty"><strong>No results</strong>Nothing matched. Try a shorter or different term, a case or evidence ID, or part of a host name or file name.</div>{% endif %}
+{% else %}<div class="empty" style="margin-top:20px"><strong>Search everything in one place</strong>Enter a term above. Results are grouped by module.</div>{% endif %}
+{% endblock %}

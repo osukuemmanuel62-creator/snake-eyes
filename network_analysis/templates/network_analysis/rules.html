@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Risk rules{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Risk rules</h1><p>Every flag in Network Analysis comes from a rule on this page. There is no hidden scoring and no vulnerability-database matching: a rule says that a kind of service is risky when exposed, not that a particular version is vulnerable.</p></div>
+  <a class="btn" href="{% url 'network_analysis:home' %}">Back</a>
+</div>
+<section class="panel">
+  <div class="table-wrap"><table class="table">
+    <caption class="visually-hidden">All network risk rules</caption>
+    <thead><tr><th scope="col">Rule</th><th scope="col">Severity</th><th scope="col">Applies to</th><th scope="col">Matches</th><th scope="col">Why</th><th scope="col">Recommendation</th></tr></thead>
+    <tbody>{% for r in rules %}<tr>
+      <td>{{ r.title }}<div class="mono-sm">{{ r.id }}</div></td><td><span class="badge badge-muted">{{ r.severity }}</span></td><td>{{ r.applies_to }}</td>
+      <td class="mono" style="font-size:.78rem">{{ r.match }}</td><td>{{ r.rationale }}</td><td>{{ r.recommendation }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

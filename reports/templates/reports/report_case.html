@@ -1,0 +1,48 @@
+{% extends "reports/report_base.html" %}
+{% block content %}
+  <h2>Case</h2>
+  <table>
+    <tr><th>Case ID</th><td>{{ report.case.id }}</td></tr><tr><th>Title</th><td>{{ report.case.title }}</td></tr>
+    <tr><th>Status / priority</th><td>{{ report.case.status }} / {{ report.case.priority }}</td></tr>
+    <tr><th>Assigned to</th><td>{{ report.case.assigned_to|default:"nobody" }}</td></tr>
+    <tr><th>Created</th><td>{{ report.case.created_at }} by {{ report.case.created_by|default:"n/a" }}</td></tr>
+    <tr><th>Last updated</th><td>{{ report.case.updated_at }}</td></tr>
+    {% if report.case.closed_at %}<tr><th>Closed</th><td>{{ report.case.closed_at }}. Resolution: {{ report.case.resolution }}</td></tr>{% endif %}
+    <tr><th>Description</th><td><pre>{{ report.case.description|default:"none" }}</pre></td></tr>
+  </table>
+
+  <h2>Summary of findings from linked scans and network imports</h2>
+  <div class="tiles">{% for name, n in report.related_finding_counts.items %}<div class="tile">{{ name }}<b>{{ n }}</b></div>{% endfor %}</div>
+
+  <h2>Case findings (analyst conclusions)</h2>
+  {% for f in report.case_findings %}<h3><span class="badge sev-{{ f.severity }}">{{ f.severity }}</span>{{ f.title }} <span class="muted">({{ f.status }})</span></h3><pre>{{ f.description }}</pre><div class="muted">Recorded by {{ f.recorded_by }} at {{ f.recorded_at }}</div>
+  {% empty %}<p class="muted">None recorded.</p>{% endfor %}
+
+  <h2>Remediation recommendations</h2>
+  {% if report.remediation %}<table><tr><th>Recommendation</th><th>Status</th><th>Owner</th><th>Due</th><th>For finding</th></tr>
+  {% for r in report.remediation %}<tr><td>{{ r.recommendation }}{% if r.details %}<pre class="muted">{{ r.details }}</pre>{% endif %}</td><td>{{ r.status }}{% if r.overdue %} <span class="bad">overdue</span>{% endif %}</td><td>{{ r.owner|default:"" }}</td><td>{{ r.due_date|default:"" }}</td><td>{{ r.for_finding|default:"" }}</td></tr>{% endfor %}</table>
+  {% else %}<p class="muted">None recorded.</p>{% endif %}
+
+  <h2>Evidence</h2>
+  {% if report.evidence %}<table><tr><th>Evidence</th><th>File</th><th>SHA-256</th><th>Integrity</th><th>Custody log</th></tr>
+  {% for e in report.evidence %}<tr><td>{{ e.evidence_id }}</td><td>{{ e.filename }}<div class="muted">{{ e.detected_type }}{% if e.extension_mismatch %} <span class="bad">type mismatch</span>{% endif %}, risk {{ e.risk_level }}</div></td><td class="mono">{{ e.sha256 }}</td>
+    <td>{{ e.integrity_status }}<div class="muted">verified {{ e.last_verified_at|default:"never" }}</div></td><td>{% if e.custody_chain_intact %}<span class="good">intact</span>{% else %}<span class="bad">BROKEN</span>{% endif %} ({{ e.custody_events }})</td></tr>{% endfor %}</table>
+  {% else %}<p class="muted">No evidence linked.</p>{% endif %}
+
+  <h2>Vulnerability scans</h2>
+  {% for s in report.scans %}<h3>Scan #{{ s.id }}: {{ s.host }} <span class="muted">{{ s.scanned_at }}, HTTP {{ s.http_status|default:"n/a" }}</span></h3>
+    {% if s.findings %}<table><tr><th>Severity</th><th>Finding</th><th>Remediation</th></tr>{% for f in s.findings %}<tr><td><span class="badge sev-{{ f.severity }}">{{ f.severity }}</span></td><td>{{ f.title }}<div class="muted mono">{{ f.check }} {{ f.subject }}</div></td><td>{{ f.remediation }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">No findings.</p>{% endif %}
+  {% empty %}<p class="muted">No scans linked.</p>{% endfor %}
+
+  <h2>Network imports</h2>
+  {% for i in report.network_imports %}<h3>{{ i.id }}: {{ i.kind }} <span class="muted">{{ i.file }}{% if i.partial %} (partial import){% endif %}</span></h3><div class="mono muted">SHA-256 {{ i.sha256 }}</div>
+    {% if i.findings %}<table><tr><th>Severity</th><th>Finding</th><th>Recommendation</th></tr>{% for f in i.findings %}<tr><td><span class="badge sev-{{ f.severity }}">{{ f.severity }}</span></td><td>{{ f.title }}<div class="muted mono">{{ f.subject }}</div></td><td>{{ f.recommendation }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">No findings.</p>{% endif %}
+  {% empty %}<p class="muted">No network imports linked.</p>{% endfor %}
+
+  <h2>Notes</h2>
+  {% for n in report.notes %}<p><strong>{{ n.author }}</strong> <span class="muted">{{ n.created_at }}</span><pre>{{ n.body }}</pre></p>{% empty %}<p class="muted">No notes.</p>{% endfor %}
+
+  <h2>Timeline</h2>
+  <table><tr><th>Time (UTC)</th><th>Event</th><th>By</th><th>Detail</th></tr>
+  {% for e in report.timeline %}<tr><td class="mono">{{ e.timestamp }}</td><td>{{ e.event }}</td><td>{{ e.actor }}</td><td>{{ e.detail }}</td></tr>{% endfor %}</table>
+{% endblock %}

@@ -1,0 +1,29 @@
+<div class="eye-stage" aria-hidden="true">
+  <div class="eye-sweep"></div>
+  <svg class="eye-svg" viewBox="0 0 320 320" focusable="false">
+    <defs>
+      <radialGradient id="eye-iris-grad" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#9bf8ff"/>
+        <stop offset="0.55" stop-color="#19b7d0"/>
+        <stop offset="1" stop-color="#075a75"/>
+      </radialGradient>
+      <clipPath id="eye-clip"><path d="M40 160C95 82 225 82 280 160 225 238 95 238 40 160Z"/></clipPath>
+    </defs>
+    <g class="eye-ring-outer">
+      <circle cx="160" cy="160" r="150" fill="none" stroke="#25e8ff" stroke-opacity="0.4" stroke-width="2" stroke-dasharray="2 10"/>
+    </g>
+    <g class="eye-ring-inner">
+      <circle cx="160" cy="160" r="128" fill="none" stroke="#25e8ff" stroke-opacity="0.5" stroke-width="1.5" stroke-dasharray="46 14 8 14"/>
+    </g>
+    <circle cx="160" cy="160" r="108" fill="none" stroke="#22405f" stroke-width="1"/>
+    <path d="M40 160C95 82 225 82 280 160 225 238 95 238 40 160Z" fill="#040a14" stroke="#25e8ff" stroke-width="2.5" stroke-linejoin="round"/>
+    <g clip-path="url(#eye-clip)">
+      <g id="eyeIris" class="eye-iris">
+        <circle cx="160" cy="160" r="54" fill="url(#eye-iris-grad)"/>
+        <circle cx="160" cy="160" r="42" fill="none" stroke="#02121a" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="3 5"/>
+        <ellipse cx="160" cy="160" rx="9" ry="42" fill="#01040a"/>
+        <circle cx="143" cy="143" r="5" fill="#fff" fill-opacity="0.55"/>
+      </g>
+    </g>
+  </svg>
+</div>

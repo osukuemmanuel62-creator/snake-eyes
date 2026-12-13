@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Audit Logs{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Audit Logs</h1><p>An append-only record of sign-ins and administrative actions. Entries cannot be edited or deleted from within Snake Eyes.</p></div>
+  <span class="badge badge-info">{{ paginator.count }} event{{ paginator.count|pluralize }}</span>
+</div>
+<section class="panel">
+  <form method="get" class="filters" role="search">
+    <div class="field"><label for="action">Event type</label>
+      <select class="input" id="action" name="action">
+        <option value="">All events</option>
+        {% for value, label in actions %}<option value="{{ value }}"{% if value == selected_action %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label for="q">Search</label><input class="input" id="q" name="q" value="{{ q }}" placeholder="User, target or detail"></div>
+    <button class="btn" type="submit">Apply filters</button>
+    {% if q or selected_action %}<a class="btn" href="{% url 'audit:list' %}">Clear</a>{% endif %}
+  </form>
+  {% if events %}
+  <div class="table-wrap">
+    <table class="table">
+      <caption class="visually-hidden">Audit events, newest first</caption>
+      <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Event</th><th scope="col">User</th><th scope="col">Target</th><th scope="col">Detail</th><th scope="col">IP address</th></tr></thead>
+      <tbody>
+        {% for event in events %}
+        <tr>
+          <td class="mono">{{ event.timestamp|date:"Y-m-d H:i:s" }}</td>
+          <td><span class="badge badge-{{ event.tone }}">{{ event.get_action_display }}</span></td>
+          <td>{{ event.actor_label|default:"system" }}</td>
+          <td>{{ event.target|default:"" }}</td>
+          <td>{{ event.detail|default:"" }}</td>
+          <td class="mono">{{ event.ip_address|default:"n/a" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/pagination.html" %}
+  {% else %}
+  <div class="empty"><strong>No events match</strong>{% if q or selected_action %}Clear the filters to see all events.{% else %}Events appear here as people sign in and manage users.{% endif %}</div>
+  {% endif %}
+</section>
+{% endblock %}

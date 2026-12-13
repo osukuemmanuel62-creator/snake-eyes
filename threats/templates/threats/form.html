@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Record a threat{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Record a threat</h1><p>Record a reported threat for defensive tracking. Describe what was reported and what it affects. Do not paste credentials, keys or malicious code.</p></div></div>
+<section class="panel" style="max-width:760px">
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Record threat</button><a class="btn" href="{% url 'threats:list' %}">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}

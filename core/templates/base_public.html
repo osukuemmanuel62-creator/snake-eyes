@@ -1,0 +1,35 @@
+{% load static se_tags %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Sign in{% endblock %} | Snake Eyes</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/snakeeyes.css' %}">
+</head>
+<body>
+  <div class="public">
+    <section class="public-visual" aria-label="About Snake Eyes">
+      <div class="brand">
+        {% include "core/partials/logo.html" with size=40 %}
+        <span class="brand-text"><span class="brand-name">SNAKE EYES</span><span class="brand-tag">Security operations and forensics</span></span>
+      </div>
+      <h1>See threats. Preserve evidence.</h1>
+      <div class="public-eye eye-stage-wrap">{% include "core/partials/eye.html" %}</div>
+      <ul class="pillars">
+        <li>{% icon "scanner" %}<span><strong>See threats</strong>Assess authorized targets and lab networks with reproducible checks.</span></li>
+        <li>{% icon "vault" %}<span><strong>Preserve evidence</strong>Hash, verify and track every item from upload onward.</span></li>
+        <li>{% icon "shield" %}<span><strong>Strengthen security</strong>Turn findings into cases, remediation and reports.</span></li>
+      </ul>
+    </section>
+    <main class="public-form" id="main">
+      <div class="public-card">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>

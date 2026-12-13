@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}{{ threat.threat_id }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ threat.threat_id }} <span class="muted">{{ threat.title }}</span></h1>
+    <p class="hero-meta">
+      <span class="badge badge-sev-{{ threat.severity_slug }}">{{ threat.get_severity_display }}</span>
+      <span class="badge badge-{{ threat.status_tone }}">{{ threat.get_status_display }}</span>
+      <span class="badge badge-muted">{{ threat.get_category_display }}</span>
+      <span class="muted">Owner: {{ threat.owner.username|default:"none" }}</span>
+    </p></div>
+  <a class="btn" href="{% url 'threats:list' %}">All threats</a>
+</div>
+{% if threat.is_closed %}<div class="alert alert-info" role="status">This threat is {{ threat.get_status_display|lower }}. It is read-only until its status is changed again.</div>{% endif %}
+
+<div class="ops-grid span-wide">
+  <div class="stack">
+    <section class="panel">
+      <div class="panel-head"><h2>{% icon "threat" %} Description</h2></div>
+      {% if threat.description %}<p style="white-space:pre-wrap">{{ threat.description }}</p>{% else %}<div class="empty"><strong>No description</strong>Add details so others understand what was reported.</div>{% endif %}
+      <dl class="kv">
+        <dt>Source</dt><dd>{{ threat.source|default:"not recorded" }}</dd>
+        <dt>First seen</dt><dd>{{ threat.first_seen|date:"Y-m-d"|default:"not recorded" }}</dd>
+        <dt>Recorded</dt><dd class="mono">{{ threat.created_at|date:"Y-m-d H:i" }} UTC by {{ threat.created_by_label|default:"unknown" }}</dd>
+        <dt>Last updated</dt><dd class="mono">{{ threat.updated_at|date:"Y-m-d H:i" }} UTC</dd>
+      </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="assets-title">
+      <div class="panel-head"><h2 id="assets-title">{% icon "network" %} Affected systems and assets ({{ assets|length }})</h2></div>
+      {% if assets %}
+      <div class="table-wrap"><table class="table"><caption class="visually-hidden">Affected assets</caption>
+        <thead><tr><th scope="col">Asset</th><th scope="col">Type</th><th scope="col">Impact</th><th scope="col">Added by</th>{% if editable %}<th scope="col"><span class="visually-hidden">Actions</span></th>{% endif %}</tr></thead>
+        <tbody>{% for a in assets %}<tr><td>{{ a.name }}</td><td>{{ a.get_asset_type_display }}</td><td>{{ a.impact|default:"" }}</td><td>{{ a.added_by_label }}</td>
+          {% if editable %}<td><form method="post" action="{% url 'threats:asset_remove' threat.pk a.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm" type="submit" aria-label="Remove {{ a.name }}">Remove</button></form></td>{% endif %}</tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<div class="empty"><strong>No affected assets recorded</strong>Record the systems, applications, accounts or data this threat affects.</div>{% endif %}
+      {% if editable %}
+      <form method="post" action="{% url 'threats:asset_add' threat.pk %}" class="form" style="margin-top:14px" novalidate>{% csrf_token %}
+        {% for field in asset_form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button class="btn" type="submit">Add asset</button></div></form>
+      {% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="notes-title">
+      <div class="panel-head"><h2 id="notes-title">{% icon "reports" %} Investigation notes ({{ notes|length }})</h2></div>
+      {% for n in notes %}<article class="notice-item"><div class="notice-main"><div class="notice-top"><strong>{{ n.author_label }}</strong><time class="mono-sm">{{ n.created_at|date:"Y-m-d H:i" }} UTC</time></div><p class="notice-text" style="white-space:pre-wrap;color:var(--text)">{{ n.body }}</p></div></article>
+      {% empty %}<div class="empty"><strong>No notes yet</strong>Notes are permanent: they can be added but never edited or deleted.</div>{% endfor %}
+      {% if editable %}<form method="post" action="{% url 'threats:note' threat.pk %}" class="form" style="margin-top:14px" novalidate>{% csrf_token %}
+        {% for field in note_form %}{% include "core/partials/field.html" %}{% endfor %}<div class="form-actions"><button class="btn" type="submit">Add note</button></div></form>{% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="hist-title">
+      <div class="panel-head"><h2 id="hist-title">{% icon "timeline" %} Update history</h2></div>
+      <ol class="timeline">{% for u in updates %}<li><div class="t-head"><span class="badge badge-info">{{ u.get_kind_display }}</span><strong>{{ u.actor_label|default:"system" }}</strong><time class="mono-sm">{{ u.timestamp|date:"Y-m-d H:i:s" }} UTC</time></div>{% if u.detail %}<p class="t-detail">{{ u.detail }}</p>{% endif %}</li>{% endfor %}</ol>
+    </section>
+  </div>
+
+  <aside class="stack">
+    <section class="panel">
+      <div class="panel-head"><h2>{% icon "cases" %} Linked cases ({{ linked_cases|length }})</h2></div>
+      {% for c in linked_cases %}<div class="notice-item"><div class="notice-main"><a href="{% url 'cases:detail' c.pk %}">{{ c.case_id }}</a> <span class="badge badge-{{ c.status_tone }}">{{ c.get_status_display }}</span><div class="muted">{{ c.title }}</div></div>
+        {% if editable %}<form method="post" action="{% url 'threats:case_unlink' threat.pk c.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm" type="submit" aria-label="Unlink {{ c.case_id }}">Unlink</button></form>{% endif %}</div>
+      {% empty %}<div class="empty"><strong>Not linked to a case</strong>Link this threat to an investigation case to connect the evidence.</div>{% endfor %}
+      {% if editable %}<form method="post" action="{% url 'threats:case_link' threat.pk %}" class="form" style="margin-top:12px" novalidate>{% csrf_token %}
+        {% for field in link_form %}{% include "core/partials/field.html" %}{% endfor %}<div class="form-actions"><button class="btn" type="submit">Link case</button></div></form>{% endif %}
+    </section>
+
+    {% if user.can_write %}
+    <section class="panel">
+      <div class="panel-head"><h2>Status and owner</h2></div>
+      <form method="post" action="{% url 'threats:status' threat.pk %}" class="form" novalidate>{% csrf_token %}{% for field in status_form %}{% include "core/partials/field.html" %}{% endfor %}<div class="form-actions"><button class="btn" type="submit">Change status</button></div></form>
+      {% if editable %}<form method="post" action="{% url 'threats:owner' threat.pk %}" class="form" style="margin-top:14px" novalidate>{% csrf_token %}{% for field in owner_form %}{% include "core/partials/field.html" %}{% endfor %}<div class="form-actions"><button class="btn" type="submit">Change owner</button></div></form>{% endif %}
+    </section>
+    {% if editable %}
+    <section class="panel">
+      <div class="panel-head"><h2>Edit details</h2></div>
+      <form method="post" action="{% url 'threats:details' threat.pk %}" class="form" novalidate>{% csrf_token %}{% for field in details_form %}{% include "core/partials/field.html" %}{% endfor %}<div class="form-actions"><button class="btn" type="submit">Save details</button></div></form>
+    </section>
+    {% endif %}
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

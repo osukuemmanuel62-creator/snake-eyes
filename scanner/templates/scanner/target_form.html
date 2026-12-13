@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ heading }}</h1>
+  <p>Use a host name (<code>app.example.com</code>), a wildcard for subdomains only (<code>*.example.com</code>, which does not include <code>example.com</code> itself) or an exact IP address. No scheme, port or path.</p></div></div>
+<section class="panel" style="max-width:700px">
+  {% if not lab_mode %}<div class="notice" style="margin-bottom:16px">Local lab mode is off. A lab-flagged entry is saved but cannot reach loopback or private addresses until <code>SCANNER_LAB_MODE=True</code> is set in <code>.env</code>.</div>{% endif %}
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+    <div class="form-actions"><button type="submit" class="btn btn-primary">{{ submit_label }}</button><a class="btn" href="{% url 'scanner:target_list' %}">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}

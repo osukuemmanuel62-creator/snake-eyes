@@ -1,0 +1,2 @@
+{% comment %}Expects `item`. Renders integrity status and risk level badges.{% endcomment %}
+<span class="badge badge-{{ item.integrity_tone }}">{{ item.get_integrity_status_display }}</span>

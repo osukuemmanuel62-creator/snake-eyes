@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}{{ case.case_id }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ case.case_id }}: {{ case.title }}</h1>
+    <p><span class="badge badge-{{ case.status_tone }}">{{ case.get_status_display }}</span>
+      <span class="badge badge-sev-{{ case.priority_slug }}">{{ case.get_priority_display }} priority</span>
+      Assigned to {{ case.assigned_to.username|default:"nobody" }}. Created {{ case.created_at|date:"Y-m-d H:i" }} UTC by {{ case.created_by_label|default:"n/a" }}.</p>
+  </div>
+  <div class="btn-row no-print">
+    {% if user.can_write %}<form class="inline-form" method="post" action="{% url 'reports:generate_case' case.pk %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-primary">Generate case report</button></form>{% endif %}
+    <a class="btn btn-sm" href="{% url 'reports:home' %}?case={{ case.pk }}">Reports for this case</a>
+    <a class="btn btn-sm" href="{% url 'cases:list' %}">All cases</a>
+  </div>
+</div>
+
+<div class="stack">
+  {% if case.is_closed %}<div class="notice"><strong>This case is closed and read-only.</strong> Closed {{ case.closed_at|date:"Y-m-d H:i" }} UTC. Resolution: {{ case.resolution }}{% if user.can_write %} Change the status to Open to reopen it.{% endif %}</div>{% endif %}
+
+  <section class="panel" aria-labelledby="ov-title">
+    <div class="panel-head"><h2 id="ov-title">{% icon "cases" %} Overview</h2></div>
+    <p style="white-space:pre-wrap">{{ case.description|default:"No description." }}</p>
+    {% if user.can_write %}
+    <div class="grid-2" style="margin-top:16px">
+      <form method="post" action="{% url 'cases:status' case.pk %}" class="form" novalidate>
+        {% csrf_token %}<h3>Change status</h3>{% for field in status_form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button class="btn btn-sm" type="submit">Update status</button></div>
+      </form>
+      <form method="post" action="{% url 'cases:assign' case.pk %}" class="form" novalidate>
+        {% csrf_token %}<h3>Assignment</h3>{% for field in assign_form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button class="btn btn-sm" type="submit"{% if not editable %} disabled{% endif %}>Assign</button></div>
+      </form>
+    </div>
+    {% if editable %}<details style="margin-top:14px"><summary class="muted" style="cursor:pointer">Edit title, description or priority</summary>
+      <form method="post" action="{% url 'cases:details' case.pk %}" class="form" style="margin-top:12px" novalidate>
+        {% csrf_token %}{% for field in details_form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button class="btn btn-sm" type="submit">Save details</button></div>
+      </form></details>{% endif %}
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="link-title">
+    <div class="panel-head"><h2 id="link-title">{% icon "forensics" %} Linked items</h2></div>
+    <h3>Scans ({{ scans|length }})</h3>
+    {% if scans %}<div class="table-wrap"><table class="table"><thead><tr><th scope="col">Scan</th><th scope="col">Target</th><th scope="col">Findings</th><th scope="col">Date (UTC)</th><th scope="col"></th></tr></thead>
+      <tbody>{% for s in scans %}<tr><td><a href="{% url 'scanner:scan_detail' s.pk %}">#{{ s.pk }}</a></td><td class="mono">{{ s.host }}</td><td class="mono">{{ s.n_findings }}</td><td class="mono">{{ s.created_at|date:"Y-m-d H:i" }}</td>
+        <td>{% if editable %}<form class="inline-form" method="post" action="{% url 'cases:unlink' case.pk 'scan' s.pk %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Unlink</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="muted">No scans linked.</p>{% endif %}
+    <h3 style="margin-top:14px">Evidence ({{ evidence_items|length }})</h3>
+    {% if evidence_items %}<div class="table-wrap"><table class="table"><thead><tr><th scope="col">Evidence</th><th scope="col">File</th><th scope="col">SHA-256</th><th scope="col">Integrity</th><th scope="col"></th></tr></thead>
+      <tbody>{% for e in evidence_items %}<tr><td><a href="{% url 'forensics:item_detail' e.pk %}">{{ e.evidence_id }}</a></td><td style="word-break:break-all">{{ e.original_filename }}</td><td class="mono" title="{{ e.sha256 }}">{{ e.sha256|slice:":16" }}&hellip;</td>
+        <td><span class="badge badge-{{ e.integrity_tone }}">{{ e.get_integrity_status_display }}</span></td>
+        <td>{% if editable %}<form class="inline-form" method="post" action="{% url 'cases:unlink' case.pk 'evidence' e.pk %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Unlink</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="muted">No evidence linked.</p>{% endif %}
+    <h3 style="margin-top:14px">Network imports ({{ network_imports|length }})</h3>
+    {% if network_imports %}<div class="table-wrap"><table class="table"><thead><tr><th scope="col">Import</th><th scope="col">Type</th><th scope="col">File</th><th scope="col">Findings</th><th scope="col"></th></tr></thead>
+      <tbody>{% for i in network_imports %}<tr><td><a href="{% url 'network_analysis:import_detail' i.pk %}">{{ i.import_id }}</a></td><td>{{ i.get_kind_display }}</td><td style="word-break:break-all">{{ i.original_filename }}</td><td class="mono">{{ i.n_findings }}</td>
+        <td>{% if editable %}<form class="inline-form" method="post" action="{% url 'cases:unlink' case.pk 'network' i.pk %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Unlink</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="muted">No network imports linked.</p>{% endif %}
+    {% if editable %}
+    <div class="grid-2" style="margin-top:16px">
+      {% for kind, label, form in link_forms %}
+      <form method="post" action="{% url 'cases:link' case.pk kind %}" class="form" novalidate>
+        {% csrf_token %}<h3>Link a {{ label|lower }}</h3>{% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button class="btn btn-sm" type="submit">Link</button></div>
+      </form>
+      {% endfor %}
+    </div>
+    <p class="help">Linking adds a relationship only. Evidence is never changed, and a custody entry is recorded on the evidence item.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="rel-title">
+    <div class="panel-head"><h2 id="rel-title">{% icon "alert" %} Findings from linked scans and network imports ({{ related.total }})</h2></div>
+    {% if related.total %}
+      <div class="sev-legend" style="margin:0 0 12px">{% for name, n in related.counts.items %}{% if n %}<span>{{ name }} <b>{{ n }}</b></span>{% endif %}{% endfor %}</div>
+      <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Source</th></tr></thead>
+        <tbody>
+          {% for f in related.scan|slice:":40" %}<tr><td><span class="badge badge-sev-{{ f.severity_slug }}">{{ f.get_severity_display }}</span></td><td>{{ f.title }}</td><td><a href="{% url 'scanner:scan_detail' f.scan_id %}">Scan #{{ f.scan_id }}</a></td></tr>{% endfor %}
+          {% for f in related.network|slice:":40" %}<tr><td><span class="badge badge-sev-{{ f.severity_slug }}">{{ f.get_severity_display }}</span></td><td>{{ f.title }} <span class="mono-sm">{{ f.subject }}</span></td><td><a href="{% url 'network_analysis:import_detail' f.network_import_id %}">{{ f.network_import.import_id }}</a></td></tr>{% endfor %}
+        </tbody></table></div>
+      <p class="help">Showing up to 40 of each kind. The case report lists them all.</p>
+    {% else %}<div class="empty"><strong>No automatic findings</strong>Link scans or network imports to see their findings here.</div>{% endif %}
+  </section>
+
+  <div class="grid-2">
+    <section class="panel" aria-labelledby="cf-title">
+      <div class="panel-head"><h2 id="cf-title">{% icon "audit" %} Case findings ({{ case_findings|length }})</h2></div>
+      <p class="help" style="margin-top:0">Your own conclusions about the case, separate from the automatic findings above.</p>
+      {% for f in case_findings %}<div class="tile" style="margin-bottom:10px"><div><span class="badge badge-sev-{{ f.severity_slug }}">{{ f.get_severity_display }}</span> <strong>{{ f.title }}</strong> <span class="badge badge-muted">{{ f.get_status_display }}</span></div>
+        {% if f.description %}<div class="muted" style="white-space:pre-wrap">{{ f.description }}</div>{% endif %}
+        {% if editable %}<form class="inline-form" method="post" action="{% url 'cases:finding_update' case.pk f.pk %}" style="margin-top:6px">{% csrf_token %}
+          <label class="visually-hidden" for="fs{{ f.pk }}">Status for {{ f.title }}</label><select class="input" id="fs{{ f.pk }}" name="status" style="width:auto;padding:4px 8px">{% for value, label in finding_statuses %}<option value="{{ value }}"{% if value == f.status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <button class="btn btn-sm" type="submit">Set status</button></form>{% endif %}</div>
+      {% empty %}<div class="empty"><strong>No findings recorded</strong></div>{% endfor %}
+      {% if editable %}<form method="post" action="{% url 'cases:finding_add' case.pk %}" class="form" style="margin-top:12px" novalidate>{% csrf_token %}{% for field in finding_form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button class="btn btn-sm" type="submit">Record finding</button></div></form>{% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="rem-title">
+      <div class="panel-head"><h2 id="rem-title">{% icon "shield" %} Remediation recommendations ({{ remediations|length }})</h2></div>
+      {% for r in remediations %}<div class="tile" style="margin-bottom:10px"><div><strong>{{ r.title }}</strong> <span class="badge badge-muted">{{ r.get_status_display }}</span>{% if r.is_overdue %} <span class="badge badge-danger">Overdue</span>{% endif %}</div>
+        <div class="mono-sm">{% if r.owner %}Owner {{ r.owner.username }}. {% endif %}{% if r.due_date %}Due {{ r.due_date|date:"Y-m-d" }}. {% endif %}{% if r.finding %}For: {{ r.finding.title }}{% endif %}</div>
+        {% if r.details %}<div class="muted" style="white-space:pre-wrap">{{ r.details }}</div>{% endif %}
+        {% if editable %}<form class="inline-form" method="post" action="{% url 'cases:remediation_update' case.pk r.pk %}" style="margin-top:6px">{% csrf_token %}
+          <label class="visually-hidden" for="rs{{ r.pk }}">Status for {{ r.title }}</label><select class="input" id="rs{{ r.pk }}" name="status" style="width:auto;padding:4px 8px">{% for value, label in remediation_statuses %}<option value="{{ value }}"{% if value == r.status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <button class="btn btn-sm" type="submit">Set status</button></form>{% endif %}</div>
+      {% empty %}<div class="empty"><strong>No recommendations yet</strong></div>{% endfor %}
+      {% if editable %}<form method="post" action="{% url 'cases:remediation_add' case.pk %}" class="form" style="margin-top:12px" novalidate>{% csrf_token %}{% for field in remediation_form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button class="btn btn-sm" type="submit">Add recommendation</button></div></form>{% endif %}
+    </section>
+  </div>
+
+  {% include "cases/partials/history.html" %}
+
+  <div class="grid-2">
+    <section class="panel" aria-labelledby="notes-title">
+      <div class="panel-head"><h2 id="notes-title">{% icon "reports" %} Notes ({{ notes|length }})</h2></div>
+      {% for n in notes %}<div class="tile" style="margin-bottom:10px"><div class="k">{{ n.author_label }} at {{ n.created_at|date:"Y-m-d H:i" }} UTC</div><div style="white-space:pre-wrap">{{ n.body }}</div></div>
+      {% empty %}<div class="empty"><strong>No notes yet</strong></div>{% endfor %}
+      {% if editable %}<form method="post" action="{% url 'cases:note' case.pk %}" class="form" style="margin-top:12px" novalidate>{% csrf_token %}{% for field in note_form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button class="btn btn-sm" type="submit">Add note</button></div></form>{% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="tl-title">
+      <div class="panel-head"><h2 id="tl-title">{% icon "history" %} Timeline ({{ events|length }})</h2></div>
+      <ol class="roadmap">
+        {% for e in events %}<li class="is-complete"><span class="node" aria-hidden="true">{{ forloop.counter }}</span>
+          <div class="title">{{ e.get_kind_display }} <span class="mono-sm">{{ e.timestamp|date:"Y-m-d H:i:s" }} UTC by {{ e.actor_label }}</span></div>
+          <div class="desc" style="word-break:break-word">{{ e.detail }}</div></li>{% endfor %}
+      </ol>
+      <p class="help">Oldest first. Timeline entries cannot be edited or deleted.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

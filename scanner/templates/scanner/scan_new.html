@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Vulnerability Scanner{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Vulnerability Scanner</h1>
+    <p>Checks HTTPS, security headers, cookies and TLS for targets on the authorized list. It reports only what it actually tested.</p>
+  </div>
+  <a class="btn" href="{% url 'scanner:target_list' %}">{% icon "shield" %} Authorized targets ({{ target_count }})</a>
+</div>
+
+<div class="grid-2">
+  <section class="panel" aria-labelledby="new-scan">
+    <div class="panel-head"><h2 id="new-scan">{% icon "scanner" %} New scan</h2></div>
+    {% if not user.can_write %}
+      <div class="empty"><strong>Read-only account</strong>Reviewers can browse scans and reports but cannot start scans.</div>
+    {% elif target_count == 0 %}
+      <div class="empty"><strong>No authorized targets yet</strong>
+        {% if user.is_admin_role %}<a href="{% url 'scanner:target_create' %}">Add the first authorized target</a> before scanning.{% else %}Ask an administrator to add the target you are permitted to assess.{% endif %}
+      </div>
+    {% else %}
+      <form method="post" class="form" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button type="submit" class="btn btn-primary">{% icon "scanner" %} Run scan</button></div>
+        <p class="help">The scan runs now and can take up to {{ limits.deadline|floatformat:0 }} seconds.</p>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="limits-title">
+    <div class="panel-head"><h2 id="limits-title">{% icon "shield" %} Safety limits</h2></div>
+    <ul class="limits">
+      <li>Only hosts on the authorized list; every redirect is re-checked.</li>
+      <li>Private, loopback, link-local and cloud-metadata addresses are blocked.</li>
+      <li>{{ limits.timeout|floatformat:0 }} s per request, {{ limits.deadline|floatformat:0 }} s per scan, {{ limits.redirects }} redirects at most.</li>
+      <li>At most {{ limits.kib }} KiB of each response is read, and the body is discarded.</li>
+      <li>{{ limits.per_hour }} scan attempts per user per hour.</li>
+      <li>Local lab mode is <strong>{% if lab_mode %}ON{% else %}off{% endif %}</strong>.</li>
+    </ul>
+  </section>
+</div>
+
+<div class="stack" style="margin-top:20px">
+  <section class="panel" aria-labelledby="recent-title">
+    <div class="panel-head"><h2 id="recent-title">{% icon "history" %} Recent scans</h2><a class="btn btn-sm" href="{% url 'scanner:history' %}">View all</a></div>
+    {% if recent %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Scan</th><th scope="col">Target</th><th scope="col">Status</th><th scope="col">Started (UTC)</th><th scope="col">By</th></tr></thead>
+      <tbody>{% for s in recent %}
+        <tr><td><a href="{% url 'scanner:scan_detail' s.pk %}">#{{ s.pk }}</a></td><td class="mono">{{ s.host }}</td>
+        <td>{% include "scanner/partials/status.html" %}</td><td class="mono">{{ s.created_at|date:"Y-m-d H:i" }}</td><td>{{ s.requested_by_label|default:"n/a" }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="empty"><strong>No scans yet</strong>Results appear here after your first scan.</div>{% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="catalog-title">
+    <div class="panel-head"><h2 id="catalog-title">{% icon "audit" %} What this scanner tests</h2></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Check</th><th scope="col">How it is tested</th><th scope="col">Severity if it fails</th></tr></thead>
+      <tbody>{% for c in catalog %}<tr><td>{{ c.title }}<div class="mono-sm">{{ c.id }}</div></td><td>{{ c.tests }}</td><td><span class="badge badge-muted">{{ c.severity }}</span></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" aria-labelledby="nottested-title">
+    <div class="panel-head"><h2 id="nottested-title">{% icon "alert" %} What it does not test</h2></div>
+    <ul class="limits">{% for item in not_tested %}<li>{{ item }}</li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

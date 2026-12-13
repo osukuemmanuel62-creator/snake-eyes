@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Network Analysis{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Network Analysis</h1>
+    <p>Import results from authorized Nmap scans and packet captures from lab or approved networks. Files are parsed with strict limits and are never executed. Active scanning is not part of Snake Eyes.</p>
+  </div>
+  <a class="btn" href="{% url 'network_analysis:rules' %}">{% icon "shield" %} Risk rules</a>
+</div>
+
+<div class="grid-2">
+  <section class="panel" aria-labelledby="imp-title">
+    <div class="panel-head"><h2 id="imp-title">{% icon "network" %} Import</h2></div>
+    {% if not user.can_write %}
+      <div class="empty"><strong>Read-only account</strong>Reviewers can browse imports and results but cannot import files.</div>
+    {% else %}
+    <form method="post" enctype="multipart/form-data" class="form" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-error" role="alert">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+      {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+      <div class="form-actions"><button type="submit" class="btn btn-primary">{% icon "network" %} Analyse</button></div>
+      <p class="help">Accepted: Nmap XML (<code>nmap -oX</code>), PCAP and PCAPNG, up to {{ limit }}. Captures are analysed up to {{ max_packets }} packets.</p>
+    </form>
+    {% endif %}
+  </section>
+  <section class="panel" aria-labelledby="safe-title">
+    <div class="panel-head"><h2 id="safe-title">{% icon "shield" %} How imports are handled</h2></div>
+    <ul class="limits">
+      <li>XML with entity or DTD definitions is rejected (blocks XXE and entity-bomb attacks).</li>
+      <li>Packet captures are read with a bounded parser: only headers, ports and DNS query names are kept. Passwords and page content are never extracted.</li>
+      <li>Size, host, port, packet and time limits stop oversized or hostile files.</li>
+      <li>The imported file is deleted after parsing. To keep a capture as evidence, add it to the Evidence Vault and analyse it from there.</li>
+      <li>Flags come from published rules and match risky kinds of exposure, not exact vulnerabilities.</li>
+    </ul>
+  </section>
+</div>
+
+<section class="panel" style="margin-top:20px" aria-labelledby="list-title">
+  <div class="panel-head"><h2 id="list-title">{% icon "history" %} Imports</h2></div>
+  <form method="get" class="filters" role="search">
+    <div class="field"><label for="q">Search</label><input class="input" id="q" name="q" value="{{ q }}" placeholder="File name, case reference or hash prefix"></div>
+    <div class="field"><label for="kind">Type</label><select class="input" id="kind" name="kind"><option value="">Any</option>
+      {% for value, label in kinds %}<option value="{{ value }}"{% if value == selected_kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <button class="btn" type="submit">Filter</button>{% if q or selected_kind %}<a class="btn" href="{% url 'network_analysis:home' %}">Clear</a>{% endif %}
+  </form>
+  {% if imports %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th scope="col">Import</th><th scope="col">Type</th><th scope="col">File</th><th scope="col">Findings</th><th scope="col">Source</th><th scope="col">By</th><th scope="col">Imported (UTC)</th></tr></thead>
+    <tbody>{% for i in imports %}<tr>
+      <td><a href="{% url 'network_analysis:import_detail' i.pk %}">{{ i.import_id }}</a></td><td>{{ i.get_kind_display }}</td>
+      <td style="word-break:break-all">{{ i.original_filename }}{% if i.truncated %} <span class="badge badge-warn">Partial</span>{% endif %}</td>
+      <td class="mono">{{ i.n_findings }}</td><td>{% if i.evidence %}<a href="{% url 'forensics:item_detail' i.evidence.pk %}">{{ i.evidence.evidence_id }}</a>{% else %}Upload{% endif %}</td>
+      <td>{{ i.imported_by_label }}</td><td class="mono">{{ i.created_at|date:"Y-m-d H:i" }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "core/partials/pagination.html" %}
+  {% else %}<div class="empty"><strong>No imports yet</strong>{% if q or selected_kind %}Clear the filters to see all imports.{% else %}Import an Nmap XML file or a packet capture to begin.{% endif %}</div>{% endif %}
+</section>
+{% endblock %}

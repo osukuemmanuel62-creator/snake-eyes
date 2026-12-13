@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="stack">
+
+  <section class="panel hero" aria-labelledby="hero-title">
+    <div>
+      <h1 id="hero-title">Welcome back, {{ user.display_name }}</h1>
+      <p class="lead">Snake Eyes is your workspace for authorized security assessments, evidence handling and investigations. See threats. Preserve evidence. Strengthen security.</p>
+      <div class="hero-meta">
+        <span class="badge badge-info">{{ user.get_role_display }}</span>
+        <span class="badge badge-ok">Phase {{ released_phase }} released</span>
+        <span class="badge badge-muted">{{ modules_live }} of {{ modules_total }} modules live</span>
+      </div>
+    </div>
+    {% include "core/partials/eye.html" %}
+  </section>
+
+  <section class="stats" aria-label="Platform status">
+    <div class="panel stat">
+      <div class="label">{% icon "users" %} Active users</div>
+      <div class="value">{{ active_users }}</div>
+      <div class="note">Accounts that can sign in</div>
+    </div>
+    <div class="panel stat">
+      <div class="label">{% icon "scanner" %} Assessments</div>
+      <div class="value">{{ scans_total }}</div>
+      <div class="note">{{ targets_assessed }} target{{ targets_assessed|pluralize }} with a completed scan</div>
+    </div>
+    <div class="panel stat{% if open_findings %} is-alert{% endif %}">
+      <div class="label">{% icon "alert" %} Findings, latest scans</div>
+      <div class="value">{{ open_findings }}</div>
+      <div class="note">Latest completed scan of each target</div>
+    </div>
+    {% if audit_visible %}
+    <div class="panel stat">
+      <div class="label">{% icon "audit" %} Audit events, 24 h</div>
+      <div class="value">{{ events_24h }}</div>
+      <div class="note">Recorded in the append-only log</div>
+    </div>
+    <div class="panel stat{% if failed_logins_24h %} is-alert{% endif %}">
+      <div class="label">{% icon "alert" %} Failed sign-ins, 24 h</div>
+      <div class="value">{{ failed_logins_24h }}</div>
+      <div class="note">Includes blocked attempts</div>
+    </div>
+    {% endif %}
+    <div class="panel stat">
+      <div class="label">{% icon "pulse" %} Modules live</div>
+      <div class="value">{{ modules_live }}<small> / {{ modules_total }}</small></div>
+      <div class="note">Every planned module is released</div>
+    </div>
+  </section>
+
+  {% include "core/partials/ops_dashboard.html" %}
+
+  <section class="panel" aria-labelledby="modules-title">
+    <div class="panel-head"><h2 id="modules-title">{% icon "dashboard" %} Module overview</h2></div>
+    {% if modules %}
+    <div class="modules">
+      {% for module in modules %}
+      <article class="module{% if module.is_live %} is-live{% endif %}">
+        <div class="module-top">
+          <span class="module-name">{% icon module.icon %}{{ module.name }}</span>
+          {% if module.is_live %}<span class="badge badge-ok">Live</span>{% else %}<span class="badge badge-muted">Phase {{ module.phase }}</span>{% endif %}
+        </div>
+        <p>{{ module.summary }}</p>
+        {% if module.link %}
+          <a class="btn btn-sm" href="{{ module.link }}">Open {{ module.name }}</a>
+        {% elif module.denied %}
+          <span class="muted">Not available for your role</span>
+        {% elif module.is_live %}
+          <span class="muted">Live, no page yet</span>
+        {% else %}
+          <span class="muted">Not built yet</span>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty"><strong>No modules found</strong>Run <code>python manage.py migrate</code> to load the module catalog.</div>
+    {% endif %}
+  </section>
+
+  <div class="grid-2">
+    <section class="panel" aria-labelledby="events-title">
+      <div class="panel-head">
+        <h2 id="events-title">{% icon "audit" %} Recent audit events</h2>
+        {% if audit_visible %}<a class="btn btn-sm" href="{% url 'audit:list' %}">View all</a>{% endif %}
+      </div>
+      {% if not audit_visible %}
+        <div class="empty"><strong>Restricted</strong>Audit events are visible to administrators and investigators.</div>
+      {% elif recent_events %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Event</th><th scope="col">User</th><th scope="col">IP address</th></tr></thead>
+            <tbody>
+              {% for event in recent_events %}
+              <tr>
+                <td class="mono">{{ event.timestamp|date:"Y-m-d H:i:s" }}</td>
+                <td><span class="badge badge-{{ event.tone }}">{{ event.get_action_display }}</span></td>
+                <td>{{ event.actor_label|default:"system" }}</td>
+                <td class="mono">{{ event.ip_address|default:"n/a" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty"><strong>No audit events yet</strong>Sign-ins and administrative changes will appear here.</div>
+      {% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="roadmap-title">
+      <div class="panel-head"><h2 id="roadmap-title">{% icon "pulse" %} Build roadmap</h2></div>
+      <ol class="roadmap">
+        {% for phase in roadmap %}
+        <li class="is-{{ phase.status }}">
+          <span class="node" aria-hidden="true">{{ phase.number }}</span>
+          <div class="title">Phase {{ phase.number }}: {{ phase.title }}
+            {% if phase.status == "complete" %}<span class="badge badge-ok">Released</span>
+            {% elif phase.status == "next" %}<span class="badge badge-info">Next</span>
+            {% else %}<span class="badge badge-muted">Planned</span>{% endif %}
+          </div>
+          <div class="desc">{{ phase.summary }}</div>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+
+  <div class="grid-2">
+    <section class="panel" aria-labelledby="sev-title">
+      <div class="panel-head"><h2 id="sev-title">{% icon "alert" %} Findings by severity</h2></div>
+      {% if targets_assessed %}
+      <div class="sev-rows">
+        {% for row in severity_rows %}
+        <div class="sev-row sev-{{ row.slug }}"><span>{{ row.name }}</span><span class="track"><span style="width:{{ row.pct }}%"></span></span><span class="n">{{ row.n }}</span></div>
+        {% endfor %}
+      </div>
+      <p class="muted" style="margin:12px 0 0;font-size:.8rem">Counts use the most recent completed scan of each target, so repeat scans are not double-counted.</p>
+      {% else %}
+      <div class="empty"><strong>No scans yet</strong>Run a scan of an authorized target to see findings here. Nothing is simulated.</div>
+      {% endif %}
+    </section>
+    <section class="panel" aria-labelledby="trend-title">
+      <div class="panel-head"><h2 id="trend-title">{% icon "pulse" %} Findings per recent scan</h2></div>
+      {% if trend %}
+      <div class="trend" role="img" aria-label="Findings per scan, oldest to newest">
+        {% for point in trend %}<div class="bar" title="Scan #{{ point.scan.pk }} {{ point.scan.host }}: {{ point.n }} finding{{ point.n|pluralize }}">{{ point.n }}<i style="height:{{ point.pct }}%"></i><span>#{{ point.scan.pk }}</span></div>{% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><strong>No completed scans</strong>The trend appears after your first scan.</div>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="recent-scans-title">
+    <div class="panel-head"><h2 id="recent-scans-title">{% icon "history" %} Recent vulnerability scans</h2><a class="btn btn-sm" href="{% url 'scanner:history' %}">Scan history</a></div>
+    {% if recent_scans %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Scan</th><th scope="col">Target</th><th scope="col">Status</th><th scope="col">Findings</th><th scope="col">Started (UTC)</th></tr></thead>
+      <tbody>{% for s in recent_scans %}<tr><td><a href="{% url 'scanner:scan_detail' s.pk %}">#{{ s.pk }}</a></td><td class="mono">{{ s.host }}</td><td>{% include "scanner/partials/status.html" %}</td><td class="mono">{% if s.status == "completed" %}{{ s.n_total }}{% else %}n/a{% endif %}</td><td class="mono">{{ s.created_at|date:"Y-m-d H:i" }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="empty"><strong>No scans yet</strong>Start one from <a href="{% url 'scanner:scan_new' %}">Vulnerability Scanner</a>.</div>{% endif %}
+  </section>
+  <section class="panel" aria-labelledby="evidence-title">
+    <div class="panel-head"><h2 id="evidence-title">{% icon "vault" %} Evidence integrity</h2><a class="btn btn-sm" href="{% url 'forensics:vault' %}">Evidence Vault</a></div>
+    {% if evidence_total %}
+    <div class="tiles">
+      <div class="tile"><div class="k">Evidence items</div><div class="v">{{ evidence_total }}</div></div>
+      <div class="tile"><div class="k">Verified</div><div class="v">{{ evidence_verified }}</div></div>
+      <div class="tile"><div class="k">Not yet verified</div><div class="v">{{ evidence_unverified }}</div></div>
+      <div class="tile"><div class="k">Failed or missing</div><div class="v"{% if evidence_failed %} style="color:var(--red)"{% endif %}>{{ evidence_failed }}</div></div>
+      <div class="tile"><div class="k">Type mismatches</div><div class="v">{{ evidence_mismatches }}</div></div>
+    </div>
+    <div class="table-wrap" style="margin-top:14px"><table class="table">
+      <thead><tr><th scope="col">Evidence</th><th scope="col">File</th><th scope="col">Integrity</th><th scope="col">Uploaded (UTC)</th></tr></thead>
+      <tbody>{% for item in recent_evidence %}<tr><td><a href="{% url 'forensics:item_detail' item.pk %}">{{ item.evidence_id }}</a></td><td>{{ item.original_filename }}</td><td>{% include "forensics/partials/badges.html" %}</td><td class="mono">{{ item.uploaded_at|date:"Y-m-d H:i" }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}
+    <div class="empty"><strong>No evidence yet</strong>Upload a file in <a href="{% url 'forensics:upload' %}">Digital Forensics</a> to see hashes and integrity status here.</div>
+    {% endif %}
+  </section>
+  <section class="panel" aria-labelledby="net-title">
+    <div class="panel-head"><h2 id="net-title">{% icon "network" %} Network analysis</h2><a class="btn btn-sm" href="{% url 'network_analysis:home' %}">Open</a></div>
+    {% if network_imports %}
+    <div class="tiles">
+      <div class="tile"><div class="k">Imports</div><div class="v">{{ network_imports }}</div></div>
+      <div class="tile"><div class="k">Hosts up (all Nmap imports)</div><div class="v">{{ network_hosts }}</div></div>
+      <div class="tile"><div class="k">Medium or higher findings</div><div class="v"{% if network_risky %} style="color:var(--red)"{% endif %}>{{ network_risky }}</div></div>
+    </div>
+    <div class="table-wrap" style="margin-top:14px"><table class="table">
+      <thead><tr><th scope="col">Import</th><th scope="col">Type</th><th scope="col">File</th><th scope="col">Imported (UTC)</th></tr></thead>
+      <tbody>{% for i in recent_network %}<tr><td><a href="{% url 'network_analysis:import_detail' i.pk %}">{{ i.import_id }}</a></td><td>{{ i.get_kind_display }}</td><td>{{ i.original_filename }}</td><td class="mono">{{ i.created_at|date:"Y-m-d H:i" }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="empty"><strong>No network data yet</strong>Import an Nmap XML file or a packet capture in <a href="{% url 'network_analysis:home' %}">Network Analysis</a>.</div>{% endif %}
+  </section>
+  <section class="panel" aria-labelledby="cases-title">
+    <div class="panel-head"><h2 id="cases-title">{% icon "cases" %} Investigation cases</h2><a class="btn btn-sm" href="{% url 'cases:list' %}">Open</a></div>
+    {% if cases_total %}
+    <div class="tiles">
+      <div class="tile"><div class="k">Open investigations</div><div class="v">{{ cases_active }}</div></div>
+      <div class="tile"><div class="k">High or critical priority</div><div class="v"{% if cases_urgent %} style="color:var(--red)"{% endif %}>{{ cases_urgent }}</div></div>
+      <div class="tile"><div class="k">Assigned to you</div><div class="v">{{ cases_mine }}</div></div>
+      <div class="tile"><div class="k">All cases</div><div class="v">{{ cases_total }}</div></div>
+    </div>
+    {% if recent_cases %}<div class="table-wrap" style="margin-top:14px"><table class="table">
+      <thead><tr><th scope="col">Case</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Assigned to</th></tr></thead>
+      <tbody>{% for c in recent_cases %}<tr><td><a href="{% url 'cases:detail' c.pk %}">{{ c.case_id }}</a></td><td>{{ c.title }}</td><td><span class="badge badge-{{ c.status_tone }}">{{ c.get_status_display }}</span></td><td><span class="badge badge-sev-{{ c.priority_slug }}">{{ c.get_priority_display }}</span></td><td>{{ c.assigned_to.username|default:"unassigned" }}</td></tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+    {% else %}<div class="empty"><strong>No cases yet</strong>{% if user.can_write %}<a href="{% url 'cases:create' %}">Create the first case</a> to track an investigation.{% else %}Cases created by investigators appear here.{% endif %}</div>{% endif %}
+  </section>
+
+</div>
+{% endblock %}

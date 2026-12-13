@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Compare scans{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Compare scans</h1>
+    <p>Older scan <a href="{% url 'scanner:scan_detail' old.pk %}">#{{ old.pk }}</a> ({{ old.host }}, {{ old.created_at|date:"Y-m-d H:i" }} UTC) against newer scan <a href="{% url 'scanner:scan_detail' new.pk %}">#{{ new.pk }}</a> ({{ new.host }}, {{ new.created_at|date:"Y-m-d H:i" }} UTC).</p>
+  </div>
+  <a class="btn" href="{% url 'scanner:history' %}">Back to history</a>
+</div>
+<div class="stack">
+  {% if not diff.same_host %}<div class="notice">These scans are for different targets, so differences may reflect different systems rather than changes over time.</div>{% endif %}
+  <div class="stats">
+    <div class="panel stat is-alert"><div class="label">New findings</div><div class="value">{{ diff.added|length }}</div></div>
+    <div class="panel stat"><div class="label">Resolved</div><div class="value">{{ diff.resolved|length }}</div></div>
+    <div class="panel stat"><div class="label">Severity changed</div><div class="value">{{ diff.changed|length }}</div></div>
+    <div class="panel stat"><div class="label">Unchanged</div><div class="value">{{ diff.unchanged|length }}</div></div>
+  </div>
+
+  <section class="panel diff-new" aria-labelledby="added-title">
+    <div class="panel-head"><h2 id="added-title">New since #{{ old.pk }}</h2></div>
+    {% if diff.added %}<ul class="limits">{% for f in diff.added %}<li><span class="badge badge-sev-{{ f.severity_slug }}">{{ f.get_severity_display }}</span> {{ f.title }} <span class="mono-sm">{{ f.check_id }}</span></li>{% endfor %}</ul>
+    {% else %}<div class="empty">No new findings.</div>{% endif %}
+  </section>
+  <section class="panel diff-resolved" aria-labelledby="resolved-title">
+    <div class="panel-head"><h2 id="resolved-title">Resolved</h2></div>
+    {% if diff.resolved %}<ul class="limits">{% for f in diff.resolved %}<li><span class="badge badge-sev-{{ f.severity_slug }}">{{ f.get_severity_display }}</span> {{ f.title }} <span class="mono-sm">{{ f.check_id }}</span></li>{% endfor %}</ul>
+    {% else %}<div class="empty">No findings were resolved.</div>{% endif %}
+  </section>
+  <section class="panel diff-changed" aria-labelledby="changed-title">
+    <div class="panel-head"><h2 id="changed-title">Severity changed</h2></div>
+    {% if diff.changed %}<ul class="limits">{% for before, after in diff.changed %}<li>{{ after.title }}: <span class="badge badge-sev-{{ before.severity_slug }}">{{ before.get_severity_display }}</span> &rarr; <span class="badge badge-sev-{{ after.severity_slug }}">{{ after.get_severity_display }}</span></li>{% endfor %}</ul>
+    {% else %}<div class="empty">No severity changes.</div>{% endif %}
+  </section>
+  <section class="panel" aria-labelledby="same-title">
+    <div class="panel-head"><h2 id="same-title">Unchanged</h2></div>
+    {% if diff.unchanged %}<ul class="limits">{% for before, after in diff.unchanged %}<li><span class="badge badge-sev-{{ after.severity_slug }}">{{ after.get_severity_display }}</span> {{ after.title }}</li>{% endfor %}</ul>
+    {% else %}<div class="empty">No findings are shared by both scans.</div>{% endif %}
+  </section>
+</div>
+{% endblock %}

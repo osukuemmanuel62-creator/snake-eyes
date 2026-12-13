@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Scan #{{ scan.pk }}{% endblock %}
+{% block content %}
+{% if linked_cases %}
+<section class="panel" aria-labelledby="cases-title">
+  <h2 id="cases-title">Linked investigation cases</h2>
+  <ul>
+    {% for case in linked_cases %}
+    <li>
+      <a href="{% url 'cases:details' case.pk %}">
+        {{ case.case_id }} — {{ case.title }}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<div class="page-head">
+  <div>
+    <h1>Scan #{{ scan.pk }}: <span class="mono">{{ scan.host }}</span></h1>
+    <p>{% with s=scan %}{% include "scanner/partials/status.html" %}{% endwith %}
+      Started {{ scan.started_at|date:"Y-m-d H:i:s" }} UTC by {{ scan.requested_by_label|default:"n/a" }}</p>
+  </div>
+  <div class="btn-row no-print">
+    <a class="btn btn-sm" href="{% url 'scanner:report_html' scan.pk %}">Download HTML</a>
+    <a class="btn btn-sm" href="{% url 'scanner:report_json' scan.pk %}">Download JSON</a>
+    <a class="btn btn-sm" href="{% url 'scanner:report_print' scan.pk %}" target="_blank" rel="noopener">Print / save as PDF</a>
+    {% if previous %}<a class="btn btn-sm" href="{% url 'scanner:compare' %}?a={{ previous.pk }}&amp;b={{ scan.pk }}">Compare with #{{ previous.pk }}</a>{% endif %}
+  </div>
+</div>
+
+<div class="stack">
+{% if scan.status == "failed" %}
+  <div class="alert alert-error" role="alert">{% icon "alert" %}<div><strong>The scan could not be completed.</strong><br>{{ scan.error_message }}</div></div>
+{% elif scan.status == "running" %}
+  <div class="alert alert-warning">This scan is still marked as running. Reload the page in a moment.</div>
+{% else %}
+  <section class="panel" aria-labelledby="sum-title">
+    <div class="panel-head"><h2 id="sum-title">{% icon "pulse" %} Summary</h2></div>
+    <div class="tiles">
+      <div class="tile"><div class="k">HTTP status</div><div class="v">{{ scan.http_status }}</div></div>
+      <div class="tile"><div class="k">Response time</div><div class="v">{{ scan.response_time_ms }} ms</div></div>
+      <div class="tile"><div class="k">HTTPS</div><div class="v">{% if scan.https_used %}Yes{% else %}No{% endif %}</div></div>
+      <div class="tile"><div class="k">Redirects followed</div><div class="v">{{ scan.redirect_chain|length|add:"-1" }}</div></div>
+      <div class="tile"><div class="k">Checks run</div><div class="v">{{ check_outcomes.pass }} ok / {{ check_outcomes.fail }} failed / {{ check_outcomes.skipped }} skipped</div></div>
+    </div>
+    <p class="mono-sm" style="margin-top:12px">Requested: {{ scan.requested_url }}<br>Final: {{ scan.final_url }}</p>
+    {% for note in scan.notes %}<div class="notice" style="margin-top:10px">{{ note }}</div>{% endfor %}
+  </section>
+
+  <section class="panel" aria-labelledby="find-title">
+    <div class="panel-head"><h2 id="find-title">{% icon "alert" %} Findings ({{ findings|length }})</h2></div>
+    {% if findings %}
+      <div class="sev-legend" style="margin:0 0 14px">{% for name, n in counts.items %}{% if n %}<span>{{ name }} <b>{{ n }}</b></span>{% endif %}{% endfor %}</div>
+      {% for f in findings %}
+      <details class="finding sev-{{ f.severity_slug }}"{% if f.severity >= 3 %} open{% endif %}>
+        <summary><span class="badge badge-sev-{{ f.severity_slug }}">{{ f.get_severity_display }}</span><strong>{{ f.title }}</strong><span class="mono-sm">{{ f.check_id }}</span></summary>
+        <div class="fbody">
+          <div><h4>What was found</h4><p>{{ f.description }}</p></div>
+          <div><h4>Potential impact</h4><p>{{ f.impact }}</p></div>
+          <div><h4>Recommended remediation</h4><p>{{ f.remediation }}</p></div>
+          {% if f.evidence %}<div><h4>Evidence from this scan</h4><pre class="code">{{ f.evidence }}</pre></div>{% endif %}
+          {% if f.reproduce %}<div><h4>Reproduce it yourself (run only against targets you are authorized to test)</h4><pre class="code">{{ f.reproduce }}</pre></div>{% endif %}
+        </div>
+      </details>
+      {% endfor %}
+    {% else %}
+      <div class="empty"><strong>No findings</strong>Every check that ran passed. Remember that this scanner covers only the checks listed below.</div>
+    {% endif %}
+  </section>
+
+  <div class="grid-2">
+    <section class="panel" aria-labelledby="checks-title">
+      <div class="panel-head"><h2 id="checks-title">{% icon "audit" %} Checks performed</h2></div>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Detail</th></tr></thead>
+        <tbody>{% for c in scan.checks %}<tr><td>{{ c.title }}<div class="mono-sm">{{ c.id }}</div></td><td class="outcome-{{ c.outcome }}">{{ c.outcome|title }}</td><td>{{ c.detail }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </section>
+    <div class="stack">
+      <section class="panel" aria-labelledby="chain-title">
+        <div class="panel-head"><h2 id="chain-title">{% icon "network" %} Request chain</h2></div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th scope="col">URL</th><th scope="col">Status</th><th scope="col">IP</th><th scope="col">Time</th></tr></thead>
+          <tbody>{% for hop in scan.redirect_chain %}<tr><td class="mono" style="word-break:break-all">{{ hop.url }}</td><td class="mono">{{ hop.status }}</td><td class="mono">{{ hop.ip }}</td><td class="mono">{{ hop.elapsed_ms }} ms</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </section>
+      {% if scan.tls_info %}
+      <section class="panel" aria-labelledby="tls-title">
+        <div class="panel-head"><h2 id="tls-title">{% icon "vault" %} TLS</h2></div>
+        <dl class="kv">
+          <dt>Protocol</dt><dd>{{ scan.tls_info.protocol }}</dd>
+          <dt>Cipher</dt><dd>{{ scan.tls_info.cipher }}</dd>
+          <dt>Certificate verified</dt><dd>{% if scan.tls_info.verified %}Yes{% else %}No{% endif %}</dd>
+          {% if scan.tls_info.subject %}<dt>Subject</dt><dd>{{ scan.tls_info.subject }}</dd>{% endif %}
+          {% if scan.tls_info.issuer %}<dt>Issuer</dt><dd>{{ scan.tls_info.issuer }}</dd>{% endif %}
+          {% if scan.tls_info.not_after %}<dt>Expires</dt><dd>{{ scan.tls_info.not_after|slice:":10" }} ({{ scan.tls_info.days_remaining }} days)</dd>{% endif %}
+        </dl>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+
+  <section class="panel" aria-labelledby="hdr-title">
+    <div class="panel-head"><h2 id="hdr-title">{% icon "reports" %} Response headers (final response)</h2></div>
+    <details><summary class="muted" style="cursor:pointer">Show {{ scan.response_headers|length }} header(s). Cookie values are never stored.</summary>
+      <pre class="code">{% for name, value in scan.response_headers %}{{ name }}: {{ value }}
+{% endfor %}</pre></details>
+  </section>
+
+  <section class="panel" aria-labelledby="nt-title">
+    <div class="panel-head"><h2 id="nt-title">{% icon "alert" %} Not tested by this scan</h2></div>
+    <ul class="limits">{% for item in not_tested %}<li>{{ item }}</li>{% endfor %}</ul>
+  </section>
+{% endif %}
+
+  {% if user.can_write %}
+  <section class="panel no-print" aria-labelledby="rescan-title">
+    <div class="panel-head"><h2 id="rescan-title">{% icon "scanner" %} Scan this target again</h2></div>
+    <form method="post" action="{% url 'scanner:scan_new' %}" class="field-inline">
+      {% csrf_token %}
+      <input type="hidden" name="url" value="{{ scan.requested_url }}">
+      <label class="check-row"><input class="check" type="checkbox" name="confirm" value="on" required> I confirm I am authorized to assess this target</label>
+      <button type="submit" class="btn btn-primary">Run again</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

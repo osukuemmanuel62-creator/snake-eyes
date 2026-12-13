@@ -1,0 +1,10 @@
+{% extends "base_public.html" %}
+{% load se_tags %}
+{% block title %}Access denied{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>{% icon "alert" %} Access denied</h2>
+  <p class="muted" style="margin-top:10px">Your account does not have permission to open this page. If you need access, ask an administrator to change your role.</p>
+  <a class="btn btn-primary" href="/">Back to dashboard</a>
+</div>
+{% endblock %}

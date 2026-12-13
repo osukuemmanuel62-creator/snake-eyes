@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}{{ imp.import_id }}{% endblock %}
+{% block content %}
+{% if linked_cases %}
+<section class="panel" aria-labelledby="cases-title">
+  <h2 id="cases-title">Linked investigation cases</h2>
+  <ul>
+    {% for case in linked_cases %}
+    <li>
+      <a href="{% url 'cases:details' case.pk %}">
+        {{ case.case_id }} — {{ case.title }}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<div class="page-head">
+  <div>
+    <h1>{{ imp.import_id }}: Packet capture <span class="mono-sm" style="word-break:break-all">{{ imp.original_filename }}</span></h1>
+    <p>Imported {{ imp.created_at|date:"Y-m-d H:i" }} UTC by {{ imp.imported_by_label|default:"n/a" }}. SHA-256 <span class="mono-sm" style="word-break:break-all">{{ imp.sha256 }}</span>
+      {% if imp.evidence %}(from <a href="{% url 'forensics:item_detail' imp.evidence.pk %}">{{ imp.evidence.evidence_id }}</a>){% endif %}</p>
+  </div>
+  <div class="btn-row no-print">
+    <a class="btn btn-sm" href="{% url 'network_analysis:export_json' imp.pk %}">JSON</a>
+    <a class="btn btn-sm" href="{% url 'network_analysis:export_csv' imp.pk %}">CSV</a>
+    <a class="btn btn-sm" href="{% url 'network_analysis:export_html' imp.pk %}">HTML report</a>
+    <a class="btn btn-sm" href="{% url 'network_analysis:export_html' imp.pk %}?print=1" target="_blank" rel="noopener">Print / save as PDF</a>
+    <a class="btn btn-sm" href="{% url 'network_analysis:home' %}">All imports</a>
+  </div>
+</div>
+<div class="stack">
+  {% for w in imp.warnings %}<div class="notice">{{ w }}</div>{% endfor %}
+  <section class="panel" aria-labelledby="s-title">
+    <div class="panel-head"><h2 id="s-title">{% icon "pulse" %} Summary</h2></div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Packets</div><div class="v">{{ imp.packet_count }}</div></div>
+      <div class="tile"><div class="k">Bytes on the wire</div><div class="v">{{ imp.byte_count|filesizeformat }}</div></div>
+      <div class="tile"><div class="k">Duration</div><div class="v">{{ duration|floatformat:1 }} s</div></div>
+      <div class="tile"><div class="k">Distinct hosts</div><div class="v">{{ imp.summary.unique_hosts }}</div></div>
+      <div class="tile"><div class="k">Conversations</div><div class="v">{{ imp.summary.conversation_count }}</div></div>
+      <div class="tile"><div class="k">Format</div><div class="v">{{ imp.capture_format }}</div></div>
+    </div>
+    <p class="mono-sm" style="margin-top:12px">First packet {{ imp.first_packet|date:"Y-m-d H:i:s" }} UTC, last packet {{ imp.last_packet|date:"Y-m-d H:i:s" }} UTC. Malformed: {{ imp.summary.malformed }}, unsupported link type: {{ imp.summary.unsupported }}.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="f-title">
+    <div class="panel-head"><h2 id="f-title">{% icon "alert" %} Findings ({{ findings|length }})</h2><a class="btn btn-sm" href="{% url 'network_analysis:rules' %}">See all rules</a></div>
+    <div class="sev-legend" style="margin:0 0 14px">{% for name, n in counts.items %}{% if n %}<span>{{ name }} <b>{{ n }}</b></span>{% endif %}{% endfor %}</div>
+    {% include "network_analysis/partials/findings.html" %}
+  </section>
+
+  <div class="grid-2">
+    <section class="panel" aria-labelledby="p-title">
+      <div class="panel-head"><h2 id="p-title">{% icon "network" %} Protocols</h2></div>
+      <div class="sev-rows">{% for p in imp.summary.protocols %}<div class="sev-row sev-low"><span>{{ p.name }}</span><span class="track"><span style="width:{{ p.pct }}%"></span></span><span class="n">{{ p.packets }}</span></div>{% endfor %}</div>
+      {% if imp.summary.applications %}<p class="muted" style="margin:14px 0 0;font-size:.85rem">By well-known port: {% for a in imp.summary.applications %}{{ a.name }} ({{ a.packets }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    </section>
+    <section class="panel" aria-labelledby="t-title">
+      <div class="panel-head"><h2 id="t-title">{% icon "pulse" %} Packets over time</h2></div>
+      {% if timeline %}<div class="trend" role="img" aria-label="Packets per time slice from first to last packet">
+        {% for b in timeline %}<div class="bar" title="{{ b.start|slice:':19' }} UTC: {{ b.packets }} packets"><i style="height:{{ b.pct }}%"></i></div>{% endfor %}</div>
+      <p class="mono-sm">Each bar is an equal slice of the capture's duration.</p>{% endif %}
+    </section>
+  </div>
+
+  <div class="grid-2">
+    <section class="panel" aria-labelledby="tt-title">
+      <div class="panel-head"><h2 id="tt-title">{% icon "users" %} Top talkers (by bytes)</h2></div>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th scope="col">Address</th><th scope="col">Sent</th><th scope="col">Received</th></tr></thead>
+        <tbody>{% for t in imp.summary.top_talkers|slice:":15" %}<tr><td class="mono">{{ t.ip }}</td><td class="mono">{{ t.packets_out }} pkts / {{ t.bytes_out|filesizeformat }}</td><td class="mono">{{ t.packets_in }} pkts / {{ t.bytes_in|filesizeformat }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </section>
+    <section class="panel" aria-labelledby="dns-title">
+      <div class="panel-head"><h2 id="dns-title">{% icon "scanner" %} DNS queries</h2></div>
+      {% if imp.summary.dns_queries %}<div class="table-wrap"><table class="table">
+        <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Count</th></tr></thead>
+        <tbody>{% for d in imp.summary.dns_queries|slice:":20" %}<tr><td class="mono" style="word-break:break-all">{{ d.name }}</td><td class="mono">{{ d.qtype }}</td><td class="mono">{{ d.count }}</td></tr>{% endfor %}</tbody>
+      </table></div>{% else %}<div class="empty"><strong>No DNS queries seen</strong></div>{% endif %}
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="c-title">
+    <div class="panel-head"><h2 id="c-title">{% icon "history" %} Conversations</h2></div>
+    <form method="get" class="filters" role="search">
+      <div class="field"><label for="q">Search</label><input class="input" id="q" name="q" value="{{ q }}" placeholder="IP address or port"></div>
+      <div class="field"><label for="proto">Protocol</label><select class="input" id="proto" name="proto"><option value="">Any</option>{% for p in protos %}<option value="{{ p }}"{% if p == selected_proto %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>
+      <button class="btn" type="submit">Filter</button>{% if q or selected_proto %}<a class="btn" href="{% url 'network_analysis:import_detail' imp.pk %}">Clear</a>{% endif %}
+    </form>
+    {% if conversations %}
+    <div class="table-wrap"><table class="table">
+      <caption class="visually-hidden">Conversations, largest first</caption>
+      <thead><tr><th scope="col">Protocol</th><th scope="col">Endpoint A</th><th scope="col">Endpoint B</th><th scope="col">Packets</th><th scope="col">Bytes</th><th scope="col">First seen (UTC)</th><th scope="col">Last seen (UTC)</th></tr></thead>
+      <tbody>{% for c in conversations %}<tr><td>{{ c.proto }}</td><td class="mono">{{ c.a_ip }}{% if c.a_port is not None %}:{{ c.a_port }}{% endif %}</td><td class="mono">{{ c.b_ip }}{% if c.b_port is not None %}:{{ c.b_port }}{% endif %}</td>
+        <td class="mono">{{ c.packets }}</td><td class="mono">{{ c.bytes|filesizeformat }}</td><td class="mono">{{ c.first_seen|date:"H:i:s" }}</td><td class="mono">{{ c.last_seen|date:"H:i:s" }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% include "core/partials/pagination.html" %}
+    {% else %}<div class="empty"><strong>No conversations match</strong>Clear the filters to see all conversations.</div>{% endif %}
+  </section>
+</div>
+{% endblock %}

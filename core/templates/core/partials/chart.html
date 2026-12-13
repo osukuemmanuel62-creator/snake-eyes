@@ -1,0 +1,11 @@
+{# Include with: chart=<spec dict>, chart_id="unique-id", chart_title="Heading" #}
+{% load se_tags %}
+<figure class="chart-figure" aria-labelledby="{{ chart_id }}-cap">
+  <figcaption id="{{ chart_id }}-cap" class="chart-caption">{{ chart_title }}</figcaption>
+  <div class="chart" data-chart="{{ chart_id }}-json"><div class="chart-loading" role="status">Loading chart&hellip;</div></div>
+  {% with json_id=chart_id|add:"-json" %}{{ chart|json_script:json_id }}{% endwith %}
+  <details class="chart-data">
+    <summary>View as table</summary>
+    {% chart_table chart %}
+  </details>
+</figure>

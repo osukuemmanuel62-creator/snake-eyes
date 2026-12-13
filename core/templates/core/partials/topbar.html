@@ -1,0 +1,20 @@
+{% load se_tags %}
+<header class="topbar">
+  <button type="button" class="icon-btn menu-btn" data-sidebar-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation menu">{% icon "menu" %}</button>
+  <div class="clock" aria-label="Current time in UTC"><span class="date">UTC </span><b data-utc-clock>{% now "H:i:s" %}</b></div>
+  <form class="topbar-search" method="get" action="{% url 'search:home' %}" role="search">
+    <label class="visually-hidden" for="topbar-q">Search Snake Eyes</label>
+    <input class="input" id="topbar-q" name="q" type="search" maxlength="100" placeholder="Search cases, scans, evidence, threats..." autocomplete="off">
+  </form>
+  <div class="topbar-spacer"></div>
+  <a class="icon-btn bell" href="{% url 'notifications:list' %}" title="Notifications" aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">{% icon "bell" %}{% if unread_notifications %}<span class="bell-count" aria-hidden="true">{% if unread_notifications > 99 %}99+{% else %}{{ unread_notifications }}{% endif %}</span>{% endif %}</a>
+  <div class="user-chip">
+    <span class="avatar" aria-hidden="true">{{ user.display_name|slice:":1"|upper }}</span>
+    <span class="who">{{ user.display_name }} <span class="badge badge-info">{{ user.get_role_display }}</span></span>
+  </div>
+  <a class="icon-btn" href="{% url 'accounts:password_change' %}" title="Change password" aria-label="Change password">{% icon "key" %}</a>
+  <form class="inline-form" method="post" action="{% url 'accounts:logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="icon-btn" title="Sign out" aria-label="Sign out">{% icon "logout" %}</button>
+  </form>
+</header>

@@ -1,0 +1,16 @@
+{% comment %}Expects `findings` (list of NetworkFinding).{% endcomment %}
+{% if findings %}
+  {% for f in findings %}
+  <details class="finding sev-{{ f.severity_slug }}"{% if f.severity >= 3 %} open{% endif %}>
+    <summary><span class="badge badge-sev-{{ f.severity_slug }}">{{ f.get_severity_display }}</span><strong>{{ f.title }}</strong><span class="mono-sm">{{ f.subject }}</span></summary>
+    <div class="fbody">
+      <div><h4>Evidence from this import</h4><p>{{ f.evidence }}</p></div>
+      <div><h4>Why the rule flags this</h4><p>{{ f.rationale }}</p></div>
+      <div><h4>Recommendation</h4><p>{{ f.recommendation }}</p></div>
+      <div class="mono-sm">Rule: {{ f.rule_id }}</div>
+    </div>
+  </details>
+  {% endfor %}
+{% else %}
+  <div class="empty"><strong>No findings</strong>None of the transparent rules matched. This does not prove the network is secure; see the Rules page for what is checked.</div>
+{% endif %}

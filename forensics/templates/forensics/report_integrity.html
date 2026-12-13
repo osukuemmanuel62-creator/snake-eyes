@@ -1,0 +1,33 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Evidence integrity report</title>
+<style>
+  body { font: 15px/1.55 "Segoe UI", system-ui, sans-serif; color: #12202f; margin: 0; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; } h2 { margin: 28px 0 8px; font-size: 1.15rem; border-bottom: 2px solid #0fa5bb; padding-bottom: 4px; }
+  .muted { color: #4a5d73; } code, .mono { font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace; font-size: 0.78rem; word-break: break-all; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.85rem; } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #d5dee8; vertical-align: top; }
+  .notice { border: 1px solid #d9a441; background: #fff7e6; padding: 8px 12px; margin: 10px 0; } .bad { color: #b3122f; font-weight: 600; } .good { color: #0a7a4b; }
+  .toolbar { background: #eef5f8; border-bottom: 1px solid #c8d6df; padding: 10px 24px; } .toolbar button { font: inherit; padding: 6px 14px; cursor: pointer; }
+  @media print { .toolbar { display: none; } main { padding: 0; } }
+</style></head>
+<body>
+{% if printable %}<div class="toolbar"><button type="button" data-print>Print / Save as PDF</button> <span class="muted">In the print dialog choose "Save as PDF".</span></div>{% endif %}
+<main>
+  <h1>Evidence integrity report</h1>
+  <p class="muted">Generated {{ report.generated_at }} by {{ report.generator }}. {{ report.total }} item(s).</p>
+  <div class="notice">{{ report.note }}</div>
+  <h2>Summary</h2>
+  <p>{% for name, n in report.summary.items %}<span style="margin-right:18px">{{ name }}: <strong>{{ n }}</strong></span>{% endfor %}</p>
+  <h2>Items</h2>
+  <table>
+    <tr><th>Evidence</th><th>File</th><th>Size</th><th>SHA-256 (recorded)</th><th>Integrity</th><th>Last verified (UTC)</th><th>Custody log</th></tr>
+    {% for i in report.items %}<tr>
+      <td>{{ i.evidence_id }}</td><td>{{ i.original_filename }}</td><td class="mono">{{ i.size_bytes }}</td><td class="mono">{{ i.sha256 }}</td>
+      <td{% if "FAILED" in i.integrity_status %} class="bad"{% endif %}>{{ i.integrity_status }}</td><td class="mono">{{ i.last_verified_at|default:"never" }}</td>
+      <td>{% if i.custody_chain_intact %}<span class="good">intact</span>{% else %}<span class="bad">BROKEN</span>{% endif %} ({{ i.custody_events }})</td>
+    </tr>{% empty %}<tr><td colspan="7">No items.</td></tr>{% endfor %}
+  </table>
+</main>
+{% if printable %}<script src="{% static 'js/app.js' %}" defer></script>{% endif %}
+</body></html>

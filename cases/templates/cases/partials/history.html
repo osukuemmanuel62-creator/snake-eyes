@@ -1,0 +1,31 @@
+{% load se_tags %}
+{# Phase 6: status, priority and assignment history, investigator activity, and links to threats and reports. All derived from saved records. #}
+<section class="panel" aria-labelledby="hist-title">
+  <div class="panel-head"><h2 id="hist-title">{% icon "timeline" %} Case history</h2><a class="btn btn-sm no-print" href="{% url 'cases:timeline' %}?case={{ case.pk }}">Full activity timeline</a></div>
+  <div class="ops-grid cols-3">
+    <div>
+      <h3 class="chart-caption">Status history</h3>
+      <ol class="timeline">{% for r in status_history %}<li><div class="t-head"><span class="history-steps">{% if r.old_label %}<span class="badge badge-muted">{{ r.old_label }}</span><span class="arrow" aria-label="changed to">&rarr;</span>{% endif %}<span class="badge badge-info">{{ r.new_label }}</span></span></div>
+        <p class="t-detail mono-sm">{{ r.timestamp|date:"Y-m-d H:i" }} UTC, {{ r.actor }}{% if r.note and r.old_label %}. {{ r.note }}{% endif %}</p></li>{% endfor %}</ol>
+      {% if in_status %}<p class="help">Time in each status: {% for d in in_status %}{{ d.label }} {{ d.text }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+    </div>
+    <div>
+      <h3 class="chart-caption">Priority history</h3>
+      {% if priority_history %}<ol class="timeline">{% for r in priority_history %}<li><div class="t-head"><span class="history-steps">{% if r.old %}<span class="badge badge-muted">{{ r.old }}</span><span class="arrow" aria-label="changed to">&rarr;</span>{% endif %}<span class="badge badge-info">{{ r.new }}</span></span></div>
+        <p class="t-detail mono-sm">{{ r.timestamp|date:"Y-m-d H:i" }} UTC, {{ r.actor }}</p></li>{% endfor %}</ol>
+      {% else %}<div class="empty"><strong>No recorded changes</strong></div>{% endif %}
+      <h3 class="chart-caption" style="margin-top:14px">Assignment history</h3>
+      {% if assignment_history %}<ol class="timeline">{% for r in assignment_history %}<li><div class="t-head"><span class="history-steps"><span class="badge badge-muted">{{ r.old }}</span><span class="arrow" aria-label="changed to">&rarr;</span><span class="badge badge-info">{{ r.new }}</span></span></div>
+        <p class="t-detail mono-sm">{{ r.timestamp|date:"Y-m-d H:i" }} UTC, {{ r.actor }}</p></li>{% endfor %}</ol>
+      {% else %}<div class="empty"><strong>Never assigned</strong></div>{% endif %}
+    </div>
+    <div>
+      <h3 class="chart-caption">Investigator activity</h3>
+      <ul class="limits">{% for name, n in investigator_activity %}<li><strong>{{ name }}</strong> <span class="mono-sm">{{ n }} timeline entr{{ n|pluralize:"y,ies" }}</span></li>{% endfor %}</ul>
+      <h3 class="chart-caption" style="margin-top:14px">Linked threats</h3>
+      {% for t in case_threats %}<div><a href="{% url 'threats:detail' t.pk %}">{{ t.threat_id }}</a> {{ t.title }} <span class="badge badge-sev-{{ t.severity_slug }}">{{ t.get_severity_display }}</span></div>{% empty %}<p class="muted">None linked.</p>{% endfor %}
+      <h3 class="chart-caption" style="margin-top:14px">Reports</h3>
+      {% for r in case_reports %}<div><a href="{% url 'reports:view' r.pk %}">{{ r.report_id }}</a> <span class="mono-sm">{{ r.created_at|date:"Y-m-d H:i" }} UTC</span></div>{% empty %}<p class="muted">No report generated yet.</p>{% endfor %}
+    </div>
+  </div>
+</section>

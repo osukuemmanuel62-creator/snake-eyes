@@ -1,0 +1,50 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Evidence report {{ report.item.evidence_id }}</title>
+<style>
+  body { font: 15px/1.55 "Segoe UI", system-ui, sans-serif; color: #12202f; margin: 0; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; } h2 { margin: 28px 0 8px; font-size: 1.15rem; border-bottom: 2px solid #0fa5bb; padding-bottom: 4px; }
+  .muted { color: #4a5d73; } code, .mono { font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace; font-size: 0.85rem; word-break: break-all; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.88rem; } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #d5dee8; vertical-align: top; }
+  .notice { border: 1px solid #d9a441; background: #fff7e6; padding: 8px 12px; margin: 10px 0; } .bad { color: #b3122f; font-weight: 600; } .good { color: #0a7a4b; font-weight: 600; }
+  .toolbar { background: #eef5f8; border-bottom: 1px solid #c8d6df; padding: 10px 24px; } .toolbar button { font: inherit; padding: 6px 14px; cursor: pointer; }
+  @media print { .toolbar { display: none; } main { padding: 0; } }
+</style></head>
+<body>
+{% if printable %}<div class="toolbar"><button type="button" data-print>Print / Save as PDF</button> <span class="muted">In the print dialog choose "Save as PDF".</span></div>{% endif %}
+<main>
+  <h1>Evidence report: {{ report.item.evidence_id }}</h1>
+  <p class="muted">Generated {{ report.generated_at }} by {{ report.generator }}.</p>
+  <div class="notice">{{ report.note }}</div>
+
+  <h2>Item</h2>
+  <table>
+    <tr><th>File name</th><td>{{ report.item.original_filename }}</td></tr>
+    <tr><th>Size</th><td>{{ report.item.size_bytes }} bytes</td></tr>
+    <tr><th>SHA-256</th><td class="mono">{{ report.item.sha256 }}</td></tr>
+    <tr><th>MD5 (legacy)</th><td class="mono">{{ report.item.md5|default:"not recorded" }}</td></tr>
+    <tr><th>Detected type</th><td>{{ report.item.detected_type }}</td></tr>
+    <tr><th>Browser-reported type</th><td>{{ report.item.claimed_mime|default:"none" }}</td></tr>
+    <tr><th>Extension/content mismatch</th><td>{% if report.item.extension_mismatch %}<span class="bad">Yes:</span> {{ report.item.mismatch_detail }}{% else %}No{% endif %}</td></tr>
+    <tr><th>Risk level (indicators only)</th><td>{{ report.item.risk_level }}</td></tr>
+    <tr><th>Integrity status</th><td>{{ report.item.integrity_status }}; last verified {{ report.item.last_verified_at|default:"never" }} by {{ report.item.last_verified_by|default:"n/a" }}</td></tr>
+    <tr><th>Case reference</th><td>{{ report.item.case_reference|default:"none" }}</td></tr>
+    <tr><th>Description</th><td>{{ report.item.description|default:"none" }}</td></tr>
+    <tr><th>Acquisition note</th><td style="white-space:pre-wrap">{{ report.item.source_note|default:"none" }}</td></tr>
+    <tr><th>Uploaded</th><td>{{ report.item.uploaded_at }} by {{ report.item.uploaded_by }}</td></tr>
+    <tr><th>Stored copy modified</th><td>{{ report.item.stored_copy_mtime|default:"n/a" }}</td></tr>
+    <tr><th>Entropy</th><td>{{ report.item.entropy|default:"n/a" }}</td></tr>
+  </table>
+  {% if report.item.flags %}<h2>Triage indicators</h2><ul>{% for flag in report.item.flags %}<li>{{ flag }}</li>{% endfor %}</ul>{% endif %}
+
+  <h2>Chain of custody</h2>
+  <p>{% if report.custody_chain.intact %}<span class="good">Custody log chain intact</span>{% else %}<span class="bad">Custody log chain BROKEN at entry {{ report.custody_chain.first_bad_event }}</span>{% endif %} ({{ report.custody_chain.events }} entries)</p>
+  <table><tr><th>Time (UTC)</th><th>Action</th><th>By</th><th>Detail</th><th>IP</th></tr>
+  {% for e in report.custody_log %}<tr><td class="mono">{{ e.timestamp }}</td><td>{{ e.action }}</td><td>{{ e.actor }}</td><td>{{ e.detail }}</td><td class="mono">{{ e.ip|default:"n/a" }}</td></tr>{% endfor %}</table>
+
+  <h2>Notes</h2>
+  {% for n in report.notes %}<p><strong>{{ n.author }}</strong> <span class="muted">{{ n.created_at }}</span><br><span style="white-space:pre-wrap">{{ n.body }}</span></p>{% empty %}<p class="muted">No notes.</p>{% endfor %}
+</main>
+{% if printable %}<script src="{% static 'js/app.js' %}" defer></script>{% endif %}
+</body></html>

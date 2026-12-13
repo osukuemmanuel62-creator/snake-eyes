@@ -1,0 +1,11 @@
+{% extends "reports/report_base.html" %}
+{% block content %}
+  <h2>Scope</h2>
+  <table><tr><th>Period (UTC dates, inclusive)</th><td>{{ report.period.start }} to {{ report.period.end }}</td></tr><tr><th>Event type</th><td>{{ report.period.action_filter }}</td></tr>
+    <tr><th>Matching events</th><td>{{ report.total_events }}{% if report.truncated %} <span class="bad">(only the first 5000 are listed)</span>{% endif %}</td></tr></table>
+  <h2>Summary by event type</h2>
+  {% if report.summary %}<table><tr><th>Event</th><th>Count</th></tr>{% for name, n in report.summary.items %}<tr><td>{{ name }}</td><td>{{ n }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">No events in this period.</p>{% endif %}
+  <h2>Events</h2>
+  <table><tr><th>Time (UTC)</th><th>Event</th><th>User</th><th>Target</th><th>Detail</th><th>IP</th></tr>
+  {% for e in report.events %}<tr><td class="mono">{{ e.timestamp }}</td><td>{{ e.action }}</td><td>{{ e.actor }}</td><td>{{ e.target }}</td><td>{{ e.detail }}</td><td class="mono">{{ e.ip|default:"" }}</td></tr>{% endfor %}</table>
+{% endblock %}

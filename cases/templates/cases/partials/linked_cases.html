@@ -1,0 +1,7 @@
+{% comment %}Expects `linked` (a queryset of InvestigationCase).{% endcomment %}
+{% if linked %}
+<section class="panel no-print" aria-label="Linked cases">
+  <div class="panel-head"><h2>Linked cases</h2></div>
+  <ul class="limits">{% for c in linked %}<li><a href="{% url 'cases:detail' c.pk %}">{{ c.case_id }}</a>: {{ c.title }} <span class="badge badge-{{ c.status_tone }}">{{ c.get_status_display }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}

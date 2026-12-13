@@ -1,0 +1,44 @@
+{% load se_tags %}
+{# Phase 6 operations section: alerts, interactive charts, activity feed, report statistics, notifications. #}
+{% if alerts %}
+<section class="panel" aria-labelledby="alerts-title">
+  <div class="panel-head"><h2 id="alerts-title">{% icon "alert" %} Alerts</h2></div>
+  <div class="alert-strip">{% for a in alerts %}<div class="alert-row {{ a.level }}"><span>{{ a.text }}</span><a href="{{ a.url }}">{{ a.link }}</a></div>{% endfor %}</div>
+</section>
+{% endif %}
+
+<section class="stats" aria-label="Investigation statistics">
+  <div class="panel stat"><div class="label">{% icon "cases" %} Active cases</div><div class="value">{{ cases_active }}</div><div class="note">{{ cases_urgent }} High or Critical, {{ cases_mine }} assigned to you</div></div>
+  <div class="panel stat"><div class="label">{% icon "threat" %} Active threats</div><div class="value">{{ threat_stats.active }}</div><div class="note">{{ threat_stats.critical }} Critical of {{ threat_stats.total }} recorded</div></div>
+  <div class="panel stat"><div class="label">{% icon "vault" %} Evidence verified</div><div class="value">{{ evidence_verified }}<small> / {{ evidence_total }}</small></div><div class="note">{{ evidence_failed }} failed or missing</div></div>
+  <div class="panel stat"><div class="label">{% icon "reports" %} Reports, 30 days</div><div class="value">{{ report_stats.last30 }}</div><div class="note">{{ report_stats.total }} generated in all</div></div>
+  <div class="panel stat{% if unread_total %} is-alert{% endif %}"><div class="label">{% icon "bell" %} Unread notifications</div><div class="value">{{ unread_total }}</div><div class="note"><a href="{% url 'notifications:list' %}">Open notifications</a></div></div>
+</section>
+
+<div class="ops-grid span-wide">
+  <section class="panel" aria-label="Operations over time">{% include "core/partials/chart.html" with chart=activity_chart chart_id="dash-activity" chart_title="Operations, last 30 days" %}</section>
+  <section class="panel" aria-label="Findings by severity">{% include "core/partials/chart.html" with chart=severity_chart chart_id="dash-severity" chart_title="Findings by severity (latest scans)" %}</section>
+</div>
+
+<div class="ops-grid cols-3">
+  <section class="panel">{% include "core/partials/chart.html" with chart=case_chart chart_id="dash-cases" chart_title="Cases by status" %}</section>
+  <section class="panel">{% include "core/partials/chart.html" with chart=priority_chart chart_id="dash-priority" chart_title="Active cases by priority" %}</section>
+  <section class="panel">{% include "core/partials/chart.html" with chart=report_stats.chart chart_id="dash-reports" chart_title="Reports generated" %}
+    {% if report_stats.latest %}<p class="help">Latest: <a href="{% url 'reports:view' report_stats.latest.pk %}">{{ report_stats.latest.report_id }}</a> on {{ report_stats.latest.created_at|date:"Y-m-d H:i" }} UTC</p>{% endif %}</section>
+</div>
+
+<div class="ops-grid cols-2">
+  <section class="panel" aria-labelledby="feed-title">
+    <div class="panel-head"><h2 id="feed-title">{% icon "pulse" %} Recent activity</h2><a class="btn btn-sm" href="{% url 'cases:timeline' %}">Case timeline</a></div>
+    {% if feed %}<ul class="activity-feed">{% for r in feed %}<li><span class="dot {{ r.tone }}" aria-hidden="true"></span>
+      <div class="what"><a href="{{ r.url }}">{{ r.text }}</a><div class="muted"><span class="badge badge-muted">{{ r.kind }}</span> {{ r.sub }}</div></div><time class="when" datetime="{{ r.when|date:'c' }}">{{ r.when|date:"m-d H:i" }}</time></li>{% endfor %}</ul>
+    {% else %}<div class="empty"><strong>No recent activity</strong>Case updates, scans and evidence uploads from the last 90 days appear here.</div>{% endif %}
+  </section>
+  <section class="panel" aria-labelledby="note-title">
+    <div class="panel-head"><h2 id="note-title">{% icon "bell" %} Your notifications</h2><a class="btn btn-sm" href="{% url 'notifications:list' %}">All</a></div>
+    {% if recent_notifications %}<ul class="activity-feed">{% for n in recent_notifications %}<li><span class="dot {% if n.is_read %}muted{% else %}{{ n.tone }}{% endif %}" aria-hidden="true"></span>
+      <div class="what">{% if n.url %}<a href="{% url 'notifications:open' n.pk %}">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}{% if not n.is_read %} <span class="badge badge-info">New</span>{% endif %}<div class="muted">{{ n.message|truncatechars:90 }}</div></div><time class="when">{{ n.created_at|date:"m-d H:i" }}</time></li>{% endfor %}</ul>
+    {% else %}<div class="empty"><strong>No notifications</strong>You will be told here when a case is assigned to you or updated.</div>{% endif %}
+    <div style="margin-top:14px">{% include "core/partials/chart.html" with chart=threat_stats.chart chart_id="dash-threats" chart_title="Active threats by severity" %}</div>
+  </section>
+</div>

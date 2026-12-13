@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}{{ item.evidence_id }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ item.evidence_id }}: <span style="word-break:break-all">{{ item.original_filename }}</span></h1>
+    <p>{% include "forensics/partials/badges.html" %}
+      {% if item.risk_level != "none" %}<span class="badge badge-{{ item.risk_tone }}">{{ item.risk_level|title }} risk</span>{% endif %}
+      Uploaded {{ item.uploaded_at|date:"Y-m-d H:i:s" }} UTC by {{ item.uploaded_by_label|default:"n/a" }}</p>
+  </div>
+  <div class="btn-row no-print">
+    {% if user.can_write %}
+    <form class="inline-form" method="post" action="{% url 'forensics:item_verify' item.pk %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-primary">Verify integrity now</button></form>
+    <form class="inline-form" method="post" action="{% url 'forensics:item_download' item.pk %}">{% csrf_token %}<button type="submit" class="btn btn-sm">Download original</button></form>
+    {% endif %}
+    <a class="btn btn-sm" href="{% url 'forensics:item_report_html' item.pk %}">Report (HTML)</a>
+    <a class="btn btn-sm" href="{% url 'forensics:item_report_json' item.pk %}">Report (JSON)</a>
+    <a class="btn btn-sm" href="{% url 'forensics:item_report_html' item.pk %}?print=1" target="_blank" rel="noopener">Print / save as PDF</a>
+  </div>
+</div>
+
+<div class="stack">
+  <div class="grid-2">
+    <section class="panel" aria-labelledby="hash-title">
+      <div class="panel-head"><h2 id="hash-title">{% icon "vault" %} Hashes and integrity</h2></div>
+      <dl class="kv">
+        <dt>SHA-256</dt><dd style="word-break:break-all">{{ item.sha256 }}</dd>
+        <dt>MD5 (legacy)</dt><dd style="word-break:break-all">{{ item.md5|default:"not recorded" }}</dd>
+        <dt>Size</dt><dd>{{ item.size }} bytes ({{ item.size|filesizeformat }})</dd>
+        <dt>Status</dt><dd>{{ item.get_integrity_status_display }}</dd>
+        <dt>Last verified</dt><dd>{% if item.last_verified_at %}{{ item.last_verified_at|date:"Y-m-d H:i:s" }} UTC by {{ item.last_verified_by_label }}{% else %}never{% endif %}</dd>
+      </dl>
+      <p class="help">The hash was taken while the file was written and re-checked from disk. Give recipients this SHA-256 so they can verify their copy with <code>sha256sum</code>.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="facts-title">
+      <div class="panel-head"><h2 id="facts-title">{% icon "forensics" %} File facts</h2></div>
+      <dl class="kv">
+        <dt>Detected type</dt><dd>{{ item.detected_label }} ({{ item.detected_mime }})</dd>
+        <dt>Extension</dt><dd>{% if item.extension %}.{{ item.extension }}{% else %}none{% endif %}</dd>
+        <dt>Browser-reported type</dt><dd>{{ item.claimed_mime|default:"none" }}</dd>
+        <dt>Entropy</dt><dd>{% if item.entropy is not None %}{{ item.entropy }} / 8{% else %}n/a{% endif %}</dd>
+        {% for key, value in metadata %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}
+        <dt>Stored copy modified</dt><dd>{{ item.stored_mtime|date:"Y-m-d H:i:s"|default:"n/a" }} UTC</dd>
+      </dl>
+      <p class="help">Timestamps can be changed by copying or uploading. The stored-copy time reflects ingestion, not when the original file was created or modified.</p>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="flags-title">
+    <div class="panel-head"><h2 id="flags-title">{% icon "alert" %} Triage indicators</h2></div>
+    {% if item.extension_mismatch %}<div class="notice" style="margin-bottom:12px"><strong>Extension does not match content.</strong> {{ item.mismatch_detail }}</div>{% endif %}
+    {% if item.flags %}<ul class="limits">{% for flag in item.flags %}<li>{{ flag }}</li>{% endfor %}</ul>
+    {% else %}<div class="empty"><strong>No indicators raised</strong>This does not prove the file is safe. It only means none of the built-in checks fired.</div>{% endif %}
+  </section>
+
+  <div class="grid-2">
+    <section class="panel" aria-labelledby="notes-title">
+      <div class="panel-head"><h2 id="notes-title">{% icon "audit" %} Notes</h2></div>
+      {% for note in notes %}<div class="tile" style="margin-bottom:10px"><div class="k">{{ note.author_label }} at {{ note.created_at|date:"Y-m-d H:i" }} UTC</div><div style="white-space:pre-wrap">{{ note.body }}</div></div>
+      {% empty %}<div class="empty"><strong>No notes yet</strong></div>{% endfor %}
+      {% if user.can_write %}
+      <form method="post" action="{% url 'forensics:item_note' item.pk %}" class="form" style="margin-top:14px" novalidate>
+        {% csrf_token %}{% for field in note_form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button class="btn" type="submit">Add note</button></div>
+      </form>
+      {% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="details-title">
+      <div class="panel-head"><h2 id="details-title">{% icon "cases" %} Case details</h2></div>
+      {% if item.source_note %}<p class="muted" style="white-space:pre-wrap"><strong>Acquisition note:</strong> {{ item.source_note }}</p>{% endif %}
+      {% if user.can_write %}
+      <form method="post" action="{% url 'forensics:item_details' item.pk %}" class="form" novalidate>
+        {% csrf_token %}{% for field in details_form %}{% include "core/partials/field.html" %}{% endfor %}
+        <div class="form-actions"><button class="btn" type="submit">Save details</button></div>
+        <p class="help">Changes are recorded in the custody log with the old and new values.</p>
+      </form>
+      {% else %}
+      <dl class="kv"><dt>Description</dt><dd>{{ item.description|default:"none" }}</dd><dt>Case reference</dt><dd>{{ item.case_reference|default:"none" }}</dd></dl>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="custody-title">
+    <div class="panel-head"><h2 id="custody-title">{% icon "history" %} Chain of custody</h2>
+      {% if chain_ok %}<span class="badge badge-ok">Log chain intact ({{ chain_count }} entries)</span>{% else %}<span class="badge badge-danger">Log chain BROKEN at entry {{ chain_bad|add:1 }}</span>{% endif %}
+    </div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">#</th><th scope="col">Time (UTC)</th><th scope="col">Action</th><th scope="col">By</th><th scope="col">Detail</th><th scope="col">IP</th></tr></thead>
+      <tbody>{% for e in events %}<tr>
+        <td class="mono">{{ forloop.counter }}</td><td class="mono">{{ e.timestamp|date:"Y-m-d H:i:s" }}</td><td>{{ e.get_action_display }}</td>
+        <td>{{ e.actor_label }}</td><td style="word-break:break-word">{{ e.detail }}</td><td class="mono">{{ e.ip_address|default:"n/a" }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="help">Each entry contains a hash of the one before it, so edits, removals or re-ordering are detectable. This detects tampering; it cannot stop someone with direct database access, so protect and back up the database.</p>
+  </section>
+</div>
+{% endblock %}

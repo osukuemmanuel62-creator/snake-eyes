@@ -1,0 +1,10 @@
+{% extends "base_public.html" %}
+{% load se_tags %}
+{% block title %}Page not found{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>{% icon "alert" %} Page not found</h2>
+  <p class="muted" style="margin-top:10px">That address does not exist, or it has moved. Check the link or return to the dashboard.</p>
+  <a class="btn btn-primary" href="/">Back to dashboard</a>
+</div>
+{% endblock %}

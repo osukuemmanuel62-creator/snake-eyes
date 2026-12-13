@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Case Timeline{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Investigation activity timeline</h1><p>Every change to every case in one chronological record, newest first. Entries are permanent: they cannot be edited or deleted.</p></div>
+  <a class="btn" href="{% url 'cases:list' %}">{% icon "cases" %} All cases</a>
+</div>
+<div class="ops-grid span-wide" style="margin-bottom:20px">
+  <section class="panel">{% include "core/partials/chart.html" with chart=activity_chart chart_id="tl-activity" chart_title="Case activity, last 30 days" %}</section>
+  <section class="panel">{% include "core/partials/chart.html" with chart=actor_chart chart_id="tl-actors" chart_title="Investigator activity, last 30 days" %}</section>
+</div>
+<section class="panel">
+  <form method="get" class="filters" role="search">
+    <div class="field"><label for="q">Search</label><input class="input" id="q" name="q" value="{{ q }}" placeholder="Detail text, case title or person"></div>
+    <div class="field"><label for="case">Case</label><input class="input" id="case" name="case" value="{{ selected_case }}" placeholder="CASE-2026-0001"></div>
+    <div class="field"><label for="kind">Event</label><select class="input" id="kind" name="kind"><option value="">Any</option>{% for value, label in kinds %}<option value="{{ value }}"{% if value == selected_kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="actor">Investigator</label><select class="input" id="actor" name="actor"><option value="">Anyone</option>{% for a in actors %}<option value="{{ a }}"{% if a == selected_actor %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="priority">Case priority</label><select class="input" id="priority" name="priority"><option value="">Any</option>{% for value, label in priorities %}<option value="{{ value }}"{% if value|stringformat:"d" == selected_priority %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="from">From</label><input class="input" type="date" id="from" name="from" value="{{ date_from }}"></div>
+    <div class="field"><label for="to">To</label><input class="input" type="date" id="to" name="to" value="{{ date_to }}"></div>
+    <button class="btn" type="submit">Apply filters</button><a class="btn" href="{% url 'cases:timeline' %}">Reset</a>
+  </form>
+  {% if events %}
+  <ol class="timeline" aria-label="Case activity, newest first">
+    {% for e in events %}<li class="{% if e.kind == 'status_changed' %}is-warn{% endif %}">
+      <div class="t-head"><span class="badge badge-info">{{ e.get_kind_display }}</span><a href="{% url 'cases:detail' e.case_id %}">{{ e.case.case_id }}</a><span>{{ e.case.title|truncatechars:60 }}</span>
+        <span class="badge badge-sev-{{ e.case.priority_slug }}">{{ e.case.get_priority_display }}</span></div>
+      <p class="t-detail">{{ e.detail }}</p>
+      <p class="t-detail mono-sm">{{ e.timestamp|date:"Y-m-d H:i:s" }} UTC by {{ e.actor_label|default:"system" }}</p></li>{% endfor %}
+  </ol>
+  {% include "core/partials/pagination.html" %}
+  {% else %}<div class="empty"><strong>No activity matches</strong>Change the filters, or create and update cases to build the timeline.</div>{% endif %}
+</section>
+{% endblock %}

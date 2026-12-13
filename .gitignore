@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
+
+# Secrets and certificates
+.env
+*.pem
+*.key
+*.crt
+
+# Logs and generated artifacts
+logs/
+*.log
+reports_output/
+
+# Uploaded evidence and imported scan data (added in later phases)
+evidence_store/
+imports/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+HttpResponse
+None
+snakeeyes.zip

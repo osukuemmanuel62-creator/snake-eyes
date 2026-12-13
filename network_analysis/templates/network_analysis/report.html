@@ -1,0 +1,48 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Network analysis report {{ report.import.id }}</title>
+<style>
+  body { font: 15px/1.55 "Segoe UI", system-ui, sans-serif; color: #12202f; margin: 0; }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; } h2 { margin: 28px 0 8px; font-size: 1.15rem; border-bottom: 2px solid #0fa5bb; padding-bottom: 4px; }
+  h4 { margin: 8px 0 2px; font-size: .8rem; color: #4a5d73; }
+  .muted { color: #4a5d73; } code, .mono { font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace; font-size: .82rem; word-break: break-all; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; } th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #d5dee8; vertical-align: top; }
+  .notice { border: 1px solid #d9a441; background: #fff7e6; padding: 8px 12px; margin: 10px 0; }
+  .finding { border: 1px solid #d5dee8; border-left: 4px solid #0fa5bb; padding: 8px 12px; margin: 10px 0; page-break-inside: avoid; }
+  .badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .75rem; border: 1px solid #8a9bb0; margin-right: 6px; }
+  .sev-Critical { background: #c4264a; color: #fff; border-color: #c4264a; } .sev-High { color: #b3122f; border-color: #b3122f; } .sev-Medium { color: #9a5b00; border-color: #9a5b00; } .sev-Low { color: #056a7c; border-color: #056a7c; }
+  .toolbar { background: #eef5f8; border-bottom: 1px solid #c8d6df; padding: 10px 24px; } .toolbar button { font: inherit; padding: 6px 14px; cursor: pointer; }
+  @media print { .toolbar { display: none; } main { padding: 0; } }
+</style></head>
+<body>
+{% if printable %}<div class="toolbar"><button type="button" data-print>Print / Save as PDF</button> <span class="muted">In the print dialog choose "Save as PDF".</span></div>{% endif %}
+<main>
+  <h1>Network analysis report: {{ report.import.id }}</h1>
+  <p class="muted">{{ report.import.kind }} "{{ report.import.file }}". Generated {{ report.generated_at }} by {{ report.generator }}.</p>
+  <div class="notice">{{ report.note }}</div>
+  <h2>Source</h2>
+  <table>
+    <tr><th>File SHA-256</th><td class="mono">{{ report.import.sha256 }}</td></tr><tr><th>Size</th><td>{{ report.import.size_bytes }} bytes</td></tr>
+    <tr><th>Source</th><td>{{ report.import.source }}{% if report.import.evidence_id %} ({{ report.import.evidence_id }}){% endif %}</td></tr>
+    <tr><th>Imported</th><td>{{ report.import.imported_at }} by {{ report.import.imported_by }}</td></tr><tr><th>Case reference</th><td>{{ report.import.case_reference|default:"none" }}</td></tr>
+    {% if report.scan %}<tr><th>Nmap command (as recorded, not run)</th><td class="mono">{{ report.scan.command_line_as_recorded|default:"n/a" }}</td></tr>
+    <tr><th>Hosts up / down</th><td>{{ report.scan.hosts_up|default:"n/a" }} / {{ report.scan.hosts_down|default:"n/a" }}</td></tr>{% endif %}
+    {% if report.capture %}<tr><th>Packets / bytes</th><td>{{ report.capture.packets }} / {{ report.capture.bytes }}</td></tr>
+    <tr><th>First / last packet</th><td>{{ report.capture.first_packet }} / {{ report.capture.last_packet }}</td></tr>{% endif %}
+  </table>
+  {% for w in report.import.warnings %}<div class="notice">{{ w }}</div>{% endfor %}
+  <h2>Findings ({{ report.findings|length }})</h2>
+  {% for f in report.findings %}<div class="finding"><span class="badge sev-{{ f.severity }}">{{ f.severity }}</span><strong>{{ f.title }}</strong> <span class="mono muted">{{ f.subject }}</span>
+    <h4>Evidence</h4>{{ f.evidence }}<h4>Why</h4>{{ f.rationale }}<h4>Recommendation</h4>{{ f.recommendation }}<div class="mono muted">Rule {{ f.rule }}</div></div>
+  {% empty %}<p>No rules matched.</p>{% endfor %}
+  {% if report.hosts %}<h2>Hosts</h2>
+  <table><tr><th>Address</th><th>Name</th><th>State</th><th>Open ports</th></tr>
+  {% for h in report.hosts %}<tr><td class="mono">{{ h.address }}</td><td>{{ h.hostname }}</td><td>{{ h.state }}</td>
+    <td>{% for p in h.ports %}{% if p.state == "open" %}{{ p.port }}/{{ p.protocol }} {{ p.service }}{% if p.product %} ({{ p.product }} {{ p.version }}){% endif %}<br>{% endif %}{% endfor %}</td></tr>{% endfor %}</table>{% endif %}
+  {% if report.conversations %}<h2>Largest conversations</h2>
+  <table><tr><th>Protocol</th><th>A</th><th>B</th><th>Packets</th><th>Bytes</th></tr>
+  {% for c in report.conversations|slice:":50" %}<tr><td>{{ c.protocol }}</td><td class="mono">{{ c.a }}{% if c.a_port is not None %}:{{ c.a_port }}{% endif %}</td><td class="mono">{{ c.b }}{% if c.b_port is not None %}:{{ c.b_port }}{% endif %}</td><td>{{ c.packets }}</td><td>{{ c.bytes }}</td></tr>{% endfor %}</table>{% endif %}
+</main>
+{% if printable %}<script src="{% static 'js/app.js' %}" defer></script>{% endif %}
+</body></html>

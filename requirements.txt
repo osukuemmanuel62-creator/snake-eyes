@@ -1,0 +1,16 @@
+# Snake Eyes - Phase 1 dependencies
+# Django 6.x requires Python 3.12 or newer.
+Django>=6.1.3,<6.2
+
+# Later phases will add (do not install yet):
+#   requests / httpx   - scanner HTTP client       (Phase 2)
+#   scapy              - PCAP parsing              (Phase 4)
+#   psycopg[binary]    - only if you use PostgreSQL
+
+# Phase 6 - PDF reports (pure-Python wheels exist for Windows 11, macOS and Linux)
+reportlab>=4.2,<6
+gunicorn>=23,<24
+whitenoise>=6.9,<7
+psycopg[binary]>=3.2,<4
+dj-database-url>=2.2,<4
+pypdf>=5,<7

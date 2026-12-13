@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Authorized targets{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Authorized targets</h1><p>The scanner can contact only hosts that match an active entry here. Add an entry only with written permission from the system owner.</p></div>
+  {% if user.is_admin_role %}<a class="btn btn-primary" href="{% url 'scanner:target_create' %}">{% icon "plus" %} Add target</a>{% endif %}
+</div>
+<section class="panel">
+  <p class="muted">Local lab mode is <strong>{% if lab_mode %}ON{% else %}off{% endif %}</strong> (set by <code>SCANNER_LAB_MODE</code> in <code>.env</code>). Lab-flagged entries can reach loopback and private addresses only when it is on.</p>
+  {% if targets %}
+  <div class="table-wrap"><table class="table">
+    <caption class="visually-hidden">Authorized scan targets</caption>
+    <thead><tr><th scope="col">Pattern</th><th scope="col">Description</th><th scope="col">Extra port</th><th scope="col">Lab</th><th scope="col">Status</th><th scope="col">Authorization</th>{% if user.is_admin_role %}<th scope="col"><span class="visually-hidden">Actions</span></th>{% endif %}</tr></thead>
+    <tbody>{% for t in targets %}
+      <tr>
+        <td class="mono">{{ t.pattern }}</td><td>{{ t.description }}</td><td class="mono">{{ t.port|default:"n/a" }}</td>
+        <td>{% if t.allow_lab %}<span class="badge badge-warn">Lab</span>{% else %}<span class="badge badge-muted">No</span>{% endif %}</td>
+        <td>{% if t.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-danger">Disabled</span>{% endif %}</td>
+        <td>{{ t.authorization_note|truncatechars:80 }}</td>
+        {% if user.is_admin_role %}<td><a class="btn btn-sm" href="{% url 'scanner:target_update' t.pk %}">Edit<span class="visually-hidden"> {{ t.pattern }}</span></a></td>{% endif %}
+      </tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "core/partials/pagination.html" %}
+  {% else %}<div class="empty"><strong>No authorized targets</strong>Nothing can be scanned until an administrator adds one.</div>{% endif %}
+</section>
+{% endblock %}

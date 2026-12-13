@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}{{ host.address }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1 class="mono">{{ host.address }}</h1>
+    <p>{% if host.hostname %}{{ host.hostname }}. {% endif %}From <a href="{% url 'network_analysis:import_detail' host.network_import.pk %}">{{ host.network_import.import_id }}</a>.
+      {% if host.state == "up" %}<span class="badge badge-ok">Up</span>{% else %}<span class="badge badge-muted">{{ host.state|title }}</span>{% endif %}
+      {% if host.risk_slug %}<span class="badge badge-sev-{{ host.risk_slug }}">Highest risk: {{ host.risk_label }}</span>{% endif %}</p></div>
+  <a class="btn" href="{% url 'network_analysis:import_detail' host.network_import.pk %}">Back to import</a>
+</div>
+<div class="stack">
+  <section class="panel" aria-labelledby="hi-title">
+    <div class="panel-head"><h2 id="hi-title">{% icon "network" %} Host</h2></div>
+    <dl class="kv">
+      <dt>MAC address</dt><dd>{{ host.mac|default:"n/a" }}{% if host.vendor %} ({{ host.vendor }}){% endif %}</dd>
+      <dt>OS guess</dt><dd>{{ host.os_name|default:"n/a" }}{% if host.os_accuracy %} ({{ host.os_accuracy }}% accuracy, from Nmap){% endif %}</dd>
+      <dt>Open ports</dt><dd>{{ host.open_ports }}</dd>
+    </dl>
+    {% for f in host_findings %}<div class="notice" style="margin-top:10px"><strong>{{ f.title }}:</strong> {{ f.evidence }}</div>{% endfor %}
+  </section>
+  <section class="panel" aria-labelledby="po-title">
+    <div class="panel-head"><h2 id="po-title">{% icon "scanner" %} Ports and services</h2></div>
+    {% if rows %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Port</th><th scope="col">State</th><th scope="col">Service</th><th scope="col">Product and version</th><th scope="col">Flags</th></tr></thead>
+      <tbody>{% for row in rows %}{% with p=row.port %}<tr>
+        <td class="mono">{{ p.port }}/{{ p.protocol }}</td><td>{% if p.state == "open" %}<span class="badge badge-ok">open</span>{% else %}<span class="badge badge-muted">{{ p.state }}</span>{% endif %}</td>
+        <td>{{ p.service|default:"unidentified" }}{% if p.tunnel %} ({{ p.tunnel }}){% endif %}</td><td>{{ p.product }} {{ p.version }} {{ p.extrainfo }}</td>
+        <td>{% for f in row.findings %}<details class="finding sev-{{ f.severity_slug }}" style="margin:0 0 6px"><summary><span class="badge badge-sev-{{ f.severity_slug }}">{{ f.get_severity_display }}</span> {{ f.title }}</summary>
+          <div class="fbody"><div><h4>Why</h4><p>{{ f.rationale }}</p></div><div><h4>Recommendation</h4><p>{{ f.recommendation }}</p></div></div></details>{% endfor %}
+          {% for s in p.scripts %}<div class="mono-sm" style="word-break:break-word">{{ s.id }}: {{ s.output }}</div>{% endfor %}</td>
+      </tr>{% endwith %}{% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="empty"><strong>No ports were reported for this host</strong></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

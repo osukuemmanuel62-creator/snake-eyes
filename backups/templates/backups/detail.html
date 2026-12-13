@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}{{ backup.backup_id }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ backup.backup_id }} <span class="muted">{{ backup.filename }}</span></h1>
+    <p class="hero-meta"><span class="badge badge-{{ backup.tone }}">{{ backup.get_status_display }}</span><span class="badge badge-muted">{{ backup.get_kind_display }}</span><span class="muted">{{ backup.size|filesizeformat }}</span></p></div>
+  <a class="btn" href="{% url 'backups:list' %}">All backups</a>
+</div>
+<div class="ops-grid span-wide">
+  <div class="stack">
+    <section class="panel">
+      <div class="panel-head"><h2>{% icon "shield" %} Validation</h2>
+        {% if backup.file_available %}<form method="post" action="{% url 'backups:verify' backup.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm" type="submit">Re-check now</button></form>{% endif %}</div>
+      <dl class="kv"><dt>SHA-256</dt><dd class="mono-sm" style="overflow-wrap:anywhere">{{ backup.sha256 }}</dd><dt>Created</dt><dd class="mono">{{ backup.created_at|date:"Y-m-d H:i:s" }} UTC by {{ backup.created_by_label|default:"system" }}</dd>
+        <dt>Last checked</dt><dd class="mono">{{ backup.last_checked_at|date:"Y-m-d H:i:s"|default:"never" }}</dd>
+        {% if backup.validation.info %}<dt>Contents</dt><dd>{{ backup.validation.info.table_count|default:"?" }} tables, {{ backup.validation.info.user_count|default:"?" }} user account(s), {{ backup.validation.info.migration_count|default:"?" }} migrations</dd>{% endif %}
+        {% if backup.note %}<dt>Label</dt><dd>{{ backup.note }}</dd>{% endif %}</dl>
+      {% for e in backup.validation.errors %}<div class="alert alert-error" role="alert">{{ e }}</div>{% endfor %}
+      {% for w in backup.validation.warnings %}<div class="alert alert-warning" role="status">{{ w }}</div>{% endfor %}
+      {% if backup.status == "valid" and not backup.validation.warnings %}<div class="alert alert-success" role="status">The file is an intact SQLite database with the expected tables, user accounts and migrations, and it matches its recorded SHA-256.</div>{% endif %}
+    </section>
+
+    {% if backup.status == "valid" %}
+    <section class="panel">
+      <div class="panel-head"><h2>{% icon "backup" %} Prepare a restore copy</h2></div>
+      <p class="muted">This validates the backup again and copies it into the restore folder under a new name. <strong>It does not change or replace the live database.</strong></p>
+      <form method="post" action="{% url 'backups:stage' backup.pk %}" class="form" novalidate>{% csrf_token %}{% for field in stage_form %}{% include "core/partials/field.html" %}{% endfor %}<div class="form-actions"><button class="btn btn-primary" type="submit">Prepare restore copy</button></div></form>
+      {% if instructions %}
+      <div class="confirm-box" style="margin-top:16px">
+        <strong>To use the prepared copy ({{ restores.0.created_at|date:"Y-m-d H:i" }} UTC)</strong>
+        <ol class="steps" style="margin-top:10px">
+          <li><div>Stop the Snake Eyes server (press <kbd>Ctrl</kbd>+<kbd>C</kbd> in its window).</div></li>
+          <li><div>Keep the current database as a safety copy. In PowerShell, from the project folder:<pre class="cmd">Rename-Item "{{ instructions.live_path }}" "db.before-restore.sqlite3"</pre></div></li>
+          <li><div>Copy the prepared file into place as <span class="mono-sm">db.sqlite3</span>:<pre class="cmd">Copy-Item "{{ instructions.staged_path }}" "{{ instructions.live_path }}"</pre></div></li>
+          <li><div>Apply any newer migrations and start the server:<pre class="cmd">python manage.py migrate
+python manage.py runserver</pre></div></li>
+        </ol>
+        <p class="help">On Linux or macOS use <code>mv</code> and <code>cp</code> instead. Evidence files are not part of a database backup.</p>
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+  <aside class="stack">
+    <section class="panel"><div class="panel-head"><h2>File</h2></div>
+      {% if backup.file_available %}<a class="btn btn-block" href="{% url 'backups:download' backup.pk %}">{% icon "download" %} Download backup</a>{% else %}<div class="empty"><strong>File not available</strong>The file is {{ backup.get_status_display|lower }}.</div>{% endif %}</section>
+    <section class="panel"><div class="panel-head"><h2>Restore copies</h2></div>
+      {% for r in restores %}<div class="notice-item"><div class="notice-main"><span class="mono-sm">{{ r.created_at|date:"Y-m-d H:i" }} UTC</span><div class="muted">{{ r.created_by_label }}</div></div></div>{% empty %}<div class="empty"><strong>None prepared</strong>No restore copy has been prepared from this backup.</div>{% endfor %}</section>
+    {% if backup.file_available %}
+    <section class="panel"><div class="panel-head"><h2>Delete file</h2></div>
+      <p class="muted">Removes the backup file from disk. The history entry stays.</p>
+      <form method="post" action="{% url 'backups:delete' backup.pk %}" class="form" novalidate>{% csrf_token %}{% for field in delete_form %}{% include "core/partials/field.html" %}{% endfor %}<div class="form-actions"><button class="btn" type="submit">Delete backup file</button></div></form></section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

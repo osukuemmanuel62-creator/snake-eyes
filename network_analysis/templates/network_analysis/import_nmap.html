@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}{{ imp.import_id }}{% endblock %}
+{% block content %}
+{% if linked_cases %}
+<section class="panel" aria-labelledby="cases-title">
+  <h2 id="cases-title">Linked investigation cases</h2>
+  <ul>
+    {% for case in linked_cases %}
+    <li>
+      <a href="{% url 'cases:details' case.pk %}">
+        {{ case.case_id }} — {{ case.title }}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<div class="page-head">
+  <div>
+    <h1>{{ imp.import_id }}: Nmap scan <span class="mono-sm" style="word-break:break-all">{{ imp.original_filename }}</span></h1>
+    <p>Imported {{ imp.created_at|date:"Y-m-d H:i" }} UTC by {{ imp.imported_by_label|default:"n/a" }}. SHA-256 <span class="mono-sm" style="word-break:break-all">{{ imp.sha256 }}</span>
+      {% if imp.evidence %}(from <a href="{% url 'forensics:item_detail' imp.evidence.pk %}">{{ imp.evidence.evidence_id }}</a>){% endif %}</p>
+  </div>
+  <div class="btn-row no-print">
+    <a class="btn btn-sm" href="{% url 'network_analysis:export_json' imp.pk %}">JSON</a>
+    <a class="btn btn-sm" href="{% url 'network_analysis:export_csv' imp.pk %}">CSV</a>
+    <a class="btn btn-sm" href="{% url 'network_analysis:export_html' imp.pk %}">HTML report</a>
+    <a class="btn btn-sm" href="{% url 'network_analysis:export_html' imp.pk %}?print=1" target="_blank" rel="noopener">Print / save as PDF</a>
+    <a class="btn btn-sm" href="{% url 'network_analysis:home' %}">All imports</a>
+  </div>
+</div>
+<div class="stack">
+  {% for w in imp.warnings %}<div class="notice">{{ w }}</div>{% endfor %}
+  <section class="panel" aria-labelledby="s-title">
+    <div class="panel-head"><h2 id="s-title">{% icon "pulse" %} Summary</h2></div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Hosts up / down</div><div class="v">{{ imp.hosts_up|default:"n/a" }} / {{ imp.hosts_down|default:"n/a" }}</div></div>
+      <div class="tile"><div class="k">Hosts in file</div><div class="v">{{ imp.summary.hosts_in_file }}</div></div>
+      <div class="tile"><div class="k">Open ports</div><div class="v">{{ imp.summary.open_ports }}</div></div>
+      <div class="tile"><div class="k">Findings</div><div class="v">{{ findings|length }}</div></div>
+      <div class="tile"><div class="k">Nmap version</div><div class="v">{{ imp.scanner_version|default:"n/a" }}</div></div>
+    </div>
+    <p class="mono-sm" style="margin-top:12px">Command as recorded in the file (not run): {{ imp.scan_args|default:"n/a" }}<br>
+      Started {{ imp.scan_started|date:"Y-m-d H:i:s"|default:"n/a" }} UTC, finished {{ imp.scan_finished|date:"Y-m-d H:i:s"|default:"n/a" }} UTC</p>
+    {% if imp.summary.services %}<p class="muted" style="margin:10px 0 0">Open services: {% for s in imp.summary.services %}{{ s.service }} ({{ s.count }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="f-title">
+    <div class="panel-head"><h2 id="f-title">{% icon "alert" %} Findings ({{ findings|length }})</h2><a class="btn btn-sm" href="{% url 'network_analysis:rules' %}">See all rules</a></div>
+    <div class="sev-legend" style="margin:0 0 14px">{% for name, n in counts.items %}{% if n %}<span>{{ name }} <b>{{ n }}</b></span>{% endif %}{% endfor %}</div>
+    {% include "network_analysis/partials/findings.html" %}
+  </section>
+
+  <section class="panel" aria-labelledby="h-title">
+    <div class="panel-head"><h2 id="h-title">{% icon "network" %} Hosts</h2></div>
+    <form method="get" class="filters" role="search">
+      <div class="field"><label for="q">Search</label><input class="input" id="q" name="q" value="{{ q }}" placeholder="Address, name, service, product, port, OS"></div>
+      <div class="field"><label for="state">State</label><select class="input" id="state" name="state"><option value="">Any</option><option value="up"{% if selected_state == "up" %} selected{% endif %}>Up</option><option value="down"{% if selected_state == "down" %} selected{% endif %}>Down</option></select></div>
+      <div class="field"><label for="risk">Risk at least</label><select class="input" id="risk" name="risk"><option value="">Any</option>{% for value, name in severity_names %}<option value="{{ value }}"{% if selected_risk == value|stringformat:"d" %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+      <button class="btn" type="submit">Filter</button>{% if q or selected_state or selected_risk %}<a class="btn" href="{% url 'network_analysis:import_detail' imp.pk %}">Clear</a>{% endif %}
+    </form>
+    {% if hosts %}
+    <div class="table-wrap"><table class="table">
+      <caption class="visually-hidden">Hosts in this scan</caption>
+      <thead><tr><th scope="col">Address</th><th scope="col">Name</th><th scope="col">State</th><th scope="col">OS guess</th><th scope="col">Open ports</th><th scope="col">Highest risk</th></tr></thead>
+      <tbody>{% for h in hosts %}<tr>
+        <td class="mono"><a href="{% url 'network_analysis:host_detail' h.pk %}">{{ h.address }}</a></td><td>{{ h.hostname|default:"" }}</td>
+        <td>{% if h.state == "up" %}<span class="badge badge-ok">Up</span>{% else %}<span class="badge badge-muted">{{ h.state|title }}</span>{% endif %}</td>
+        <td>{{ h.os_name|default:"" }}{% if h.os_accuracy %} <span class="mono-sm">({{ h.os_accuracy }}%)</span>{% endif %}</td><td class="mono">{{ h.open_ports }}</td>
+        <td>{% if h.risk_slug %}<span class="badge badge-sev-{{ h.risk_slug }}">{{ h.risk_label }}</span>{% else %}<span class="muted">none</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% include "core/partials/pagination.html" %}
+    {% else %}<div class="empty"><strong>No hosts match</strong>Clear the filters to see all hosts.</div>{% endif %}
+  </section>
+</div>
+{% endblock %}

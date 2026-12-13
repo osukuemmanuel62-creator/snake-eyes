@@ -1,0 +1,23 @@
+{% extends "base_public.html" %}
+{% load se_tags %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="panel">
+  <h2>Sign in</h2>
+  <p class="muted">Use the account an administrator created for you.</p>
+
+  {% if locked %}
+    <div class="alert alert-error" role="alert">Too many failed sign-in attempts. Wait 15 minutes, then try again.</div>
+  {% endif %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-error" role="alert">{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>
+  {% endif %}
+
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+    <button type="submit" class="btn btn-primary btn-block">{% icon "shield" %} Sign in</button>
+  </form>
+</div>
+{% endblock %}

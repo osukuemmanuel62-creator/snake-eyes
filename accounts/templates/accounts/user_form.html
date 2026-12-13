@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ heading }}</h1>{% if not editing %}<p>New users sign in with the password you set here. Ask them to change it after their first sign-in.</p>{% endif %}</div></div>
+<section class="panel" style="max-width:640px">
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-error" role="alert">{% for error in form.non_field_errors %}{{ error }} {% endfor %}</div>{% endif %}
+    {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
+      <a class="btn" href="{% url 'accounts:user_list' %}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Notifications</h1><p>Case assignments and updates, new evidence, generated reports and important investigation events. Only you can see your notifications.</p></div>
+  <div class="btn-row">
+    <span class="badge {% if unread %}badge-warn{% else %}badge-ok{% endif %}">{{ unread }} unread</span>
+    {% if unread %}<form method="post" action="{% url 'notifications:read_all' %}" class="inline-form">{% csrf_token %}<button class="btn" type="submit">Mark all as read</button></form>{% endif %}
+  </div>
+</div>
+<section class="panel">
+  <form method="get" class="filters" role="search">
+    <div class="field"><label for="show">Show</label>
+      <select class="input" id="show" name="show"><option value="all">All ({{ total }})</option><option value="unread"{% if show == "unread" %} selected{% endif %}>Unread only ({{ unread }})</option></select></div>
+    <div class="field"><label for="kind">Type</label>
+      <select class="input" id="kind" name="kind"><option value="">Any type</option>{% for value, label in kinds %}<option value="{{ value }}"{% if value == selected_kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <button class="btn" type="submit">Apply filters</button>
+    {% if show == "unread" or selected_kind %}<a class="btn" href="{% url 'notifications:list' %}">Clear</a>{% endif %}
+  </form>
+  {% if notifications %}
+  <ul class="notice-list" aria-label="Notification history">
+    {% for n in notifications %}
+    <li class="notice-item{% if not n.is_read %} is-unread{% endif %}">
+      <div class="notice-main">
+        <div class="notice-top">
+          <span class="badge badge-{{ n.tone }}">{{ n.get_kind_display }}</span>
+          {% if not n.is_read %}<span class="badge badge-info">New</span>{% endif %}
+          <time class="mono-sm" datetime="{{ n.created_at|date:'c' }}">{{ n.created_at|date:"Y-m-d H:i" }} UTC</time>
+        </div>
+        <strong class="notice-title">{% if n.url %}<a href="{% url 'notifications:open' n.pk %}">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}</strong>
+        {% if n.message %}<p class="notice-text">{{ n.message }}</p>{% endif %}
+        {% if n.actor_label %}<span class="muted">By {{ n.actor_label }}</span>{% endif %}
+      </div>
+      {% if not n.is_read %}
+      <form method="post" action="{% url 'notifications:read' n.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm" type="submit">Mark read</button></form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% include "core/partials/pagination.html" %}
+  {% else %}
+  <div class="empty"><strong>{% if show == "unread" %}You are all caught up{% elif total %}Nothing matches these filters{% else %}No notifications yet{% endif %}</strong>
+    You will be told here when a case is assigned to you or updated, evidence is attached, a report is generated, or something important happens in an investigation.</div>
+  {% endif %}
+</section>
+{% endblock %}

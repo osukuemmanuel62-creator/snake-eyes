@@ -1,0 +1,33 @@
+{% load static se_tags %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Dashboard{% endblock %} | Snake Eyes</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/snakeeyes.css' %}">
+  <link rel="stylesheet" href="{% static 'css/phase6.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="app-shell">
+    {% include "core/partials/sidebar.html" %}
+    <div class="app-main">
+      {% include "core/partials/topbar.html" %}
+      <main id="main" class="app-content" tabindex="-1">
+        {% include "core/partials/messages.html" %}
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="app-footer">
+        <span>Snake Eyes {{ app_version }}. Use only on systems and data you are authorized to assess.</span>
+        <span>All times UTC</span>
+      </footer>
+    </div>
+  </div>
+  <div class="sidebar-scrim" data-sidebar-close hidden></div>
+  <script src="{% static 'js/app.js' %}" defer></script>
+  <script src="{% static 'js/charts.js' %}" defer></script>
+</body>
+</html>

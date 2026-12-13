@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}User Management{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>User Management</h1><p>Create accounts and assign roles. Administrators manage everything, investigators create and change records, reviewers are read-only.</p></div>
+  <a class="btn btn-primary" href="{% url 'accounts:user_create' %}">{% icon "plus" %} Create user</a>
+</div>
+<section class="panel">
+  <form method="get" class="filters" role="search">
+    <div class="field"><label for="q">Search users</label><input class="input" id="q" name="q" value="{{ q }}" placeholder="Username, name or email"></div>
+    <button class="btn" type="submit">Search</button>
+    {% if q %}<a class="btn" href="{% url 'accounts:user_list' %}">Clear</a>{% endif %}
+  </form>
+  {% if users %}
+  <div class="table-wrap">
+    <table class="table">
+      <caption class="visually-hidden">Snake Eyes user accounts</caption>
+      <thead><tr><th scope="col">Username</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in (UTC)</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td class="mono">{{ u.username }}</td>
+          <td>{{ u.get_full_name|default:"n/a" }}</td>
+          <td>{{ u.email|default:"n/a" }}</td>
+          <td><span class="badge badge-info">{{ u.get_role_display }}</span></td>
+          <td>{% if u.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-danger">Disabled</span>{% endif %}</td>
+          <td class="mono">{{ u.last_login|date:"Y-m-d H:i"|default:"never" }}</td>
+          <td><a class="btn btn-sm" href="{% url 'accounts:user_update' u.pk %}">Edit<span class="visually-hidden"> {{ u.username }}</span></a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/pagination.html" %}
+  {% else %}
+  <div class="empty"><strong>No users match</strong>Try a different search term.</div>
+  {% endif %}
+</section>
+{% endblock %}

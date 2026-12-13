@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Reports</h1><p>Generate reports from saved data. Each report is stored as a fixed snapshot with a SHA-256, so later changes to it can be detected. Per-module exports (scans, evidence, network) are listed below.</p></div>
+</div>
+
+<div class="grid-2">
+  <section class="panel" aria-labelledby="gen-title">
+    <div class="panel-head"><h2 id="gen-title">{% icon "reports" %} Generate a report</h2></div>
+    {% if not user.can_write %}
+      <div class="empty"><strong>Read-only account</strong>Reviewers can open and download existing reports but cannot generate new ones.</div>
+    {% else %}
+      <div class="stack">
+        <form method="post" action="{% url 'reports:generate_posture' %}" class="form">{% csrf_token %}
+          <h3>Security posture summary</h3><p class="help" style="margin:0">Latest scan results per target, evidence integrity, network findings and open cases.</p>
+          <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Generate summary</button></div></form>
+        <form method="post" action="{% url 'reports:generate_case_select' %}" class="form" novalidate>{% csrf_token %}
+          <h3>Case report</h3>{% for field in case_form %}{% include "core/partials/field.html" %}{% endfor %}
+          <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Generate case report</button></div></form>
+        {% if can_audit %}
+        <form method="post" action="{% url 'reports:generate_audit' %}" class="form" novalidate>{% csrf_token %}
+          <h3>Audit log report</h3>{% for field in audit_form %}{% include "core/partials/field.html" %}{% endfor %}
+          <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Generate audit report</button></div></form>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+  <section class="panel" aria-labelledby="ex-title">
+    <div class="panel-head"><h2 id="ex-title">{% icon "forensics" %} Other exports</h2></div>
+    <ul class="limits">
+      <li><a href="{% url 'scanner:history' %}">Scan History</a>: open a scan for HTML, JSON and print/PDF reports.</li>
+      <li><a href="{% url 'forensics:vault' %}">Evidence Vault</a>: inventory CSV/JSON, integrity report and per-item reports.</li>
+      <li><a href="{% url 'network_analysis:home' %}">Network Analysis</a>: open an import for JSON, CSV and HTML reports.</li>
+      <li><a href="{% url 'cases:list' %}">Investigation Cases</a>: generate a full case report from the case page.</li>
+    </ul>
+    <p class="help">Generated reports below cannot be edited or deleted. Use "Print / Save as PDF" in the report view for a PDF.</p>
+  </section>
+</div>
+
+<section class="panel" style="margin-top:20px" aria-labelledby="list-title">
+  <div class="panel-head"><h2 id="list-title">{% icon "history" %} Generated reports</h2></div>
+  <form method="get" class="filters" role="search">
+    <div class="field"><label for="kind">Type</label><select class="input" id="kind" name="kind"><option value="">Any</option>{% for value, label in kinds %}<option value="{{ value }}"{% if value == selected_kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <button class="btn" type="submit">Filter</button>{% if selected_kind or selected_case %}<a class="btn" href="{% url 'reports:home' %}">Clear</a>{% endif %}
+  </form>
+  {% if reports %}
+  <div class="table-wrap"><table class="table">
+    <caption class="visually-hidden">Generated reports, newest first</caption>
+    <thead><tr><th scope="col">Report</th><th scope="col">Type</th><th scope="col">Title</th><th scope="col">Case</th><th scope="col">By</th><th scope="col">Generated (UTC)</th><th scope="col">SHA-256</th><th scope="col"></th></tr></thead>
+    <tbody>{% for r in reports %}<tr>
+      <td><a href="{% url 'reports:view' r.pk %}">{{ r.report_id }}</a></td><td>{{ r.get_kind_display }}</td><td>{{ r.title }}</td>
+      <td>{% if r.case %}<a href="{% url 'cases:detail' r.case_id %}">{{ r.case.case_id }}</a>{% endif %}</td><td>{{ r.created_by_label }}</td><td class="mono">{{ r.created_at|date:"Y-m-d H:i" }}</td>
+      <td class="mono" title="{{ r.sha256 }}">{{ r.sha256|slice:":12" }}&hellip;</td>
+      <td><a class="btn btn-sm btn-primary" href="{% url 'reports:download_pdf' r.pk %}">PDF</a> <a class="btn btn-sm" href="{% url 'reports:download_html' r.pk %}">HTML</a> <a class="btn btn-sm" href="{% url 'reports:download_json' r.pk %}">JSON</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "core/partials/pagination.html" %}
+  {% else %}<div class="empty"><strong>No reports yet</strong>Generate one above. Reports are built only from data already saved in Snake Eyes.</div>{% endif %}
+</section>
+{% endblock %}

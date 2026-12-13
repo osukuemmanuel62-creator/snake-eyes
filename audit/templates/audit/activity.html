@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}System Activity{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>System Activity</h1><p>Sign-ins, administrative changes, case, report and evidence activity from the append-only audit log. Visible to administrators only.</p></div>
+  <nav class="btn-row" aria-label="Time window">{% for w in windows %}<a class="btn btn-sm{% if w == days %} btn-primary{% endif %}" href="?days={{ w }}"{% if w == days %} aria-current="true"{% endif %}>{% if w == 1 %}24 h{% else %}{{ w }} days{% endif %}</a>{% endfor %}</nav>
+</div>
+<section class="stats" aria-label="Activity in this period" style="margin-bottom:20px">
+  <div class="panel stat"><div class="label">{% icon "pulse" %} All events</div><div class="value">{{ total }}</div></div>
+  <div class="panel stat"><div class="label">{% icon "logout" %} Sign-ins</div><div class="value">{{ logins }}</div></div>
+  <div class="panel stat{% if failed %} is-alert{% endif %}"><div class="label">{% icon "alert" %} Failed sign-ins</div><div class="value">{{ failed }}</div></div>
+  <div class="panel stat"><div class="label">{% icon "users" %} Admin changes</div><div class="value">{{ by_category.admin }}</div></div>
+  <div class="panel stat"><div class="label">{% icon "cases" %} Case activity</div><div class="value">{{ by_category.case }}</div></div>
+  <div class="panel stat"><div class="label">{% icon "reports" %} Report activity</div><div class="value">{{ by_category.report }}</div></div>
+  <div class="panel stat"><div class="label">{% icon "vault" %} Evidence activity</div><div class="value">{{ by_category.evidence }}</div></div>
+</section>
+<div class="ops-grid span-wide" style="margin-bottom:20px">
+  <section class="panel">{% if trend_chart %}{% include "core/partials/chart.html" with chart=trend_chart chart_id="act-trend" chart_title="Activity per day" %}{% else %}<div class="empty"><strong>Daily chart needs 7 days or more</strong>Choose a longer window.</div>{% endif %}</section>
+  <section class="panel">{% include "core/partials/chart.html" with chart=category_chart chart_id="act-cat" chart_title="Events by category" %}</section>
+</div>
+<div class="ops-grid cols-2" style="margin-bottom:20px">
+  <section class="panel">{% include "core/partials/chart.html" with chart=user_chart chart_id="act-users" chart_title="Most active users" %}</section>
+  <section class="panel"><div class="panel-head"><h2>{% icon "users" %} Latest administrative changes</h2></div>
+    <ul class="activity-feed">{% for e in admin_events %}<li><span class="dot {{ e.tone }}"></span><div class="what"><strong>{{ e.get_action_display }}</strong> {{ e.target }}<div class="muted">{{ e.actor_label|default:"system" }}: {{ e.detail }}</div></div><span class="when">{{ e.timestamp|date:"m-d H:i" }}</span></li>
+      {% empty %}<li><span></span><div class="muted">No administrative changes recorded.</div><span></span></li>{% endfor %}</ul></section>
+</div>
+<section class="panel">
+  <div class="panel-head"><h2>{% icon "audit" %} Events</h2><a class="btn btn-sm" href="{% url 'audit:list' %}">Full audit log</a></div>
+  <form method="get" class="filters" role="search">
+    <input type="hidden" name="days" value="{{ days }}">
+    <div class="field"><label for="category">Category</label><select class="input" id="category" name="category"><option value="">All</option>{% for key, label in categories %}<option value="{{ key }}"{% if key == selected_category %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="user">User</label><select class="input" id="user" name="user"><option value="">Anyone</option>{% for u in users %}<option value="{{ u }}"{% if u == selected_user %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="q">Search</label><input class="input" id="q" name="q" value="{{ q }}" placeholder="Target or detail"></div>
+    <button class="btn" type="submit">Apply</button><a class="btn" href="{% url 'audit:activity' %}?days={{ days }}">Reset</a>
+  </form>
+  {% if events %}
+  <div class="table-wrap"><table class="table"><caption class="visually-hidden">Events in the selected period</caption>
+    <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Event</th><th scope="col">User</th><th scope="col">Target</th><th scope="col">Detail</th><th scope="col">IP address</th></tr></thead>
+    <tbody>{% for e in events %}<tr><td class="mono">{{ e.timestamp|date:"Y-m-d H:i:s" }}</td><td><span class="badge badge-{{ e.tone }}">{{ e.get_action_display }}</span></td><td>{{ e.actor_label|default:"system" }}</td><td>{{ e.target }}</td><td>{{ e.detail }}</td><td class="mono">{{ e.ip_address|default:"n/a" }}</td></tr>{% endfor %}</tbody></table></div>
+  {% include "core/partials/pagination.html" %}
+  {% else %}<div class="empty"><strong>No events match</strong>Try a longer time window or clear the filters.</div>{% endif %}
+</section>
+{% endblock %}

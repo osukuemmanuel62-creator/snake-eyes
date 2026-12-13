@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load se_tags %}
+{% block title %}Backup and Recovery{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Backup and Recovery</h1><p>Back up the database, validate backup files and prepare a restore copy. Snake Eyes never overwrites the live database: you swap the file yourself while the server is stopped.</p></div>
+  <span class="badge {% if latest %}badge-ok{% else %}badge-warn{% endif %}">{% if latest %}Last valid backup {{ latest.created_at|date:"Y-m-d H:i" }} UTC{% else %}No valid backup yet{% endif %}</span>
+</div>
+{% if not sqlite %}<div class="alert alert-warning" role="alert">This installation does not use SQLite, so Snake Eyes cannot back it up. Use your database's own tools (for PostgreSQL, <code>pg_dump</code>). Uploaded SQLite files are still accepted for validation only.</div>{% endif %}
+<div class="ops-grid cols-2" style="margin-bottom:20px">
+  <section class="panel">
+    <div class="panel-head"><h2>{% icon "backup" %} Create a backup</h2></div>
+    <p class="muted">Makes a consistent copy of the running database, validates it and records its SHA-256. Evidence files are not included: back up the evidence folder separately.</p>
+    <form method="post" action="{% url 'backups:create' %}" class="form" novalidate>{% csrf_token %}{% for field in create_form %}{% include "core/partials/field.html" %}{% endfor %}
+      <div class="form-actions"><button class="btn btn-primary" type="submit"{% if not sqlite %} disabled{% endif %}>Create backup now</button></div></form>
+    <p class="help">Backup folder: <span class="mono-sm">{{ backup_root }}</span></p>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>{% icon "download" %} Add an existing backup file</h2></div>
+    <p class="muted">Upload a SQLite backup made earlier. It is checked (format, integrity, required tables, user accounts, migrations) before it is accepted. Limit {{ max_upload_mb }} MB.</p>
+    <form method="post" action="{% url 'backups:upload' %}" enctype="multipart/form-data" class="form" novalidate>{% csrf_token %}{% for field in upload_form %}{% include "core/partials/field.html" %}{% endfor %}
+      <div class="form-actions"><button class="btn" type="submit">Validate and add</button></div></form>
+  </section>
+</div>
+<section class="panel">
+  <div class="panel-head"><h2>{% icon "history" %} Backup history</h2><a class="btn btn-sm" href="?{% if show_deleted %}{% else %}show=deleted{% endif %}">{% if show_deleted %}Hide deleted{% else %}Show deleted{% endif %}</a></div>
+  {% if backups %}
+  <div class="table-wrap"><table class="table"><caption class="visually-hidden">Database backups, newest first</caption>
+    <thead><tr><th scope="col">Backup</th><th scope="col">Created (UTC)</th><th scope="col">By</th><th scope="col">Source</th><th scope="col">Size</th><th scope="col">Status</th><th scope="col">Label</th></tr></thead>
+    <tbody>{% for b in backups %}<tr><td><a href="{% url 'backups:detail' b.pk %}">{{ b.backup_id }}</a></td><td class="mono">{{ b.created_at|date:"Y-m-d H:i:s" }}</td><td>{{ b.created_by_label|default:"system" }}</td>
+      <td>{{ b.get_kind_display }}</td><td class="mono">{{ b.size|filesizeformat }}</td><td><span class="badge badge-{{ b.tone }}">{{ b.get_status_display }}</span></td><td>{{ b.note }}</td></tr>{% endfor %}</tbody></table></div>
+  {% include "core/partials/pagination.html" %}
+  {% else %}<div class="empty"><strong>No backups yet</strong>Create the first backup above. Do this before upgrades and on a regular schedule.</div>{% endif %}
+</section>
+{% endblock %}
