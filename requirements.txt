@@ -14,3 +14,4 @@ whitenoise>=6.9,<7
 psycopg[binary]>=3.2,<4
 dj-database-url>=2.2,<4
 pypdf>=5,<7
+requests>=2.32,<3
