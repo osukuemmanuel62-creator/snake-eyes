@@ -1,3 +1,4 @@
+ 
 {% extends "base_public.html" %}
 {% load se_tags %}
 {% block title %}Sign in{% endblock %}
@@ -19,11 +20,23 @@
     {% for field in form %}{% include "core/partials/field.html" %}{% endfor %}
     <button type="submit" class="btn btn-primary btn-block">{% icon "shield" %} Sign in</button>
   </form>
+
+  <p class="muted" style="margin-top:1rem;text-align:center">
+    <a href="{% url 'accounts:password_reset' %}">Forgot password?</a>
+  </p>
+
   {% if unverified %}
-    <p class="muted" style="margin-top:1rem"><a href="{% url 'registration:verify' %}">Enter my verification code</a> &middot; <a href="{% url 'registration:resend' %}">Send a new code</a></p>
+    <p class="muted" style="margin-top:1rem">
+      <a href="{% url 'registration:verify' %}">Enter my verification code</a> &middot;
+      <a href="{% url 'registration:resend' %}">Send a new code</a>
+    </p>
   {% endif %}
+
   {% if registration_open %}
-    <p class="muted" style="margin-top:1rem;text-align:center">New here? <a href="{% url 'registration:register' %}">Create an account</a></p>
+    <p class="muted" style="margin-top:1rem;text-align:center">
+      New here? <a href="{% url 'registration:register' %}">Create an account</a>
+    </p>
   {% endif %}
 </div>
 {% endblock %}
+
